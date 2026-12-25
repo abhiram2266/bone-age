@@ -15,6 +15,7 @@ RUNS = {
     # The "plus" runs repeat the same recipe with RSNA's 1,425 official validation films added to training.
     "convnext_plus": "boneage.train --backbone convnext_tiny --batch 4 --accum 8 --epochs 30 --lr 2e-4 --seed 0 --extra data/raw/official/val_raw.csv",
     "v2s_plus": "boneage.train --backbone efficientnet_v2_s --batch 4 --accum 8 --epochs 40 --extra data/raw/official/val_raw.csv",
+    "perbone_plus": "boneage.perbone --splits runs/v2s_640 --backbone efficientnet_v2_s --batch 4 --accum 8 --epochs 30 --extra data/raw/official/val_raw.csv",
     "b0_640": "boneage.train --backbone efficientnet_b0 --batch 8 --accum 4 --epochs 40",
 }
 MAX_TRIES = 6
