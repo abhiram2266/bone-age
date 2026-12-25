@@ -18,6 +18,12 @@ these same X-rays, so the numbers may be slightly flattering. The 1,262 test X-r
 - Known weak spots: girls over 16 (about 18 months too young, only 6 cases), and 13 hands more than 24 months off.
 - The first per-bone run failed: batch normalisation let bones see each other during training. Fixed, with a test.
 
+## How closely can anyone agree?
+The Digital Hand Atlas (USC, research and education use) stores two radiologists' readings in its DICOM headers.
+On the 1,117 hands with both readings, the two experts differ by **4.8 months on average** (median 3, largest 30).
+They are within 1 month on 45% of hands. `scripts/dha_labels.py` reads the labels.
+The column order comes from the atlas website's table; the real ages match the atlas's age folders on every hand.
+
 ## Phases
 1. Whole-hand baseline: done, more networks in training
 2. Locate the 13 TW3 bone regions: done
