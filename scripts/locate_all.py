@@ -1,6 +1,6 @@
 """Run the bone finder on every prepared X-ray (several processes, CPU only).
 
-    python scripts/locate_all.py runs/landmarks_r2/best.pt data/landmarks.json
+    python scripts/locate_all.py runs/landmarks_r2/best.pt data/landmarks.json [folder of prepared films]
 """
 import json
 import sys
@@ -14,7 +14,8 @@ from boneage.bones import KEYS
 from boneage.landmarks import LandmarkNet, predict, predict_any_rotation
 from boneage.preprocess import read_grey
 
-CACHE, WORKERS = Path("data/cache/640"), 4
+CACHE = Path(sys.argv[3] if len(sys.argv) > 3 else "data/cache/640")
+WORKERS = 4
 
 
 def work(args):

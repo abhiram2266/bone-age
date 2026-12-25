@@ -27,6 +27,16 @@ def load_labels(csv) -> pd.DataFrame:
     return out
 
 
+def load_official_val(csv, cache) -> pd.DataFrame:
+    """RSNA's own 1,425-film validation set, used here as extra training films."""
+    d = pd.read_csv(csv)
+    out = pd.DataFrame({"id": d["Image ID"].astype(str), "age": d["Bone Age (months)"].astype(float),
+                        "male": d["male"].astype(int), "cache": str(cache)})
+    if out.isna().any().any() or out["id"].duplicated().any():
+        raise ValueError("bad rows in the extra label file")
+    return out
+
+
 def split(df: pd.DataFrame, seed: int = 0):
     """80/10/10 train/val/test, balanced by sex and two-year age band."""
     def strata(d):
@@ -47,8 +57,11 @@ def split(df: pd.DataFrame, seed: int = 0):
 
 class HandDataset(Dataset):
     def __init__(self, df: pd.DataFrame, cache, augment: bool = False):
-        self.df, self.cache = df.reset_index(drop=True), Path(cache)
-        gone = [i for i in self.df["id"] if not (self.cache / f"{i}.png").exists()]
+        self.df = df.reset_index(drop=True)
+        # Films from another source name their own folder in the "cache" column.
+        own = self.df["cache"] if "cache" in self.df else pd.Series(index=self.df.index, dtype=object)
+        self.files = [Path(c if isinstance(c, str) else cache) / f"{i}.png" for i, c in zip(self.df["id"], own)]
+        gone = [f.stem for f in self.files if not f.exists()]
         if gone:
             raise FileNotFoundError(f"{len(gone)} images missing from {cache}, e.g. {gone[:3]}. Run boneage.preprocess.")
         self.aug = v2.Compose([
@@ -63,7 +76,7 @@ class HandDataset(Dataset):
 
     def __getitem__(self, i):
         r = self.df.iloc[i]
-        img = torch.from_numpy(np.ascontiguousarray(read_grey(self.cache / f"{r['id']}.png")))[None]
+        img = torch.from_numpy(np.ascontiguousarray(read_grey(self.files[i])))[None]
         if self.aug:
             img = self.aug(img)
         x = (img.float() / 255 - 0.5) / 0.25

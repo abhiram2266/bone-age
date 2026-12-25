@@ -7,11 +7,12 @@ import json
 import time
 from pathlib import Path
 
+import pandas as pd
 import torch
 from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
 from torch.utils.data import DataLoader
 
-from .data import HandDataset, load_labels, split
+from .data import HandDataset, load_labels, load_official_val, split
 from .model import AGE_STD, BACKBONES, WholeHandNet
 
 
@@ -45,6 +46,11 @@ def train(a):
         raise SystemExit(f"{ckpt} exists: pass --resume to continue it, or choose another --out")
 
     parts = split(load_labels(a.csv), a.seed)
+    if a.extra:
+        more = load_official_val(a.extra, a.extra_cache)
+        if set(more["id"]) & set(pd.concat(parts)["id"]):
+            raise SystemExit("extra films share ids with the main set")
+        parts = (pd.concat([parts[0], more], ignore_index=True), *parts[1:])  # validation and test never change
     for name, d in zip(("train", "val", "test"), parts):
         d.to_csv(a.out / f"{name}.csv", index=False)
     kw = dict(batch_size=a.batch, num_workers=a.workers, pin_memory=device == "cuda",
@@ -111,6 +117,8 @@ def parser():
     p.add_argument("--csv", type=Path, required=True)
     p.add_argument("--cache", type=Path, default=Path("data/cache/640"))
     p.add_argument("--out", type=Path, default=Path("runs/baseline"))
+    p.add_argument("--extra", type=Path, help="label file of RSNA's official validation set, added to training only")
+    p.add_argument("--extra-cache", type=Path, default=Path("data/cache/official_val"))
     p.add_argument("--backbone", choices=sorted(BACKBONES), default="efficientnet_v2_s")
     p.add_argument("--epochs", type=int, default=40)
     p.add_argument("--ema", type=float, default=0.998)

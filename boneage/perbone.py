@@ -19,6 +19,7 @@ from torchvision import models
 from torchvision.transforms import v2
 
 from .bones import KEYS
+from .data import load_official_val
 from .model import AGE_MEAN, AGE_STD, BACKBONES
 from .preprocess import read_grey
 
@@ -27,13 +28,18 @@ N = len(KEYS)
 
 class CropDataset(Dataset):
     def __init__(self, df, crops, augment=False):
-        self.df, self.crops, self.augment = df.reset_index(drop=True), Path(crops), augment
-        miss = json.loads((self.crops / "missing.json").read_text())
+        self.df, self.augment = df.reset_index(drop=True), augment
+        # Films from another source name their own folder in the "crops" column.
+        own = self.df["crops"] if "crops" in self.df else [None] * len(self.df)
+        self.files = [Path(c if isinstance(c, str) else crops) / f"{i}.png" for i, c in zip(self.df["id"], own)]
+        miss = {}
+        for d in {f.parent for f in self.files}:
+            miss.update(json.loads((d / "missing.json").read_text()))
         self.keep = {}
         for i in self.df["id"]:
             k = torch.tensor([b not in miss.get(i, []) for b in KEYS])
             self.keep[i] = k if k.any() else torch.ones(N, dtype=torch.bool)
-        gone = [i for i in self.df["id"] if not (self.crops / f"{i}.png").exists()]
+        gone = [f.stem for f in self.files if not f.exists()]
         if gone:
             raise FileNotFoundError(f"{len(gone)} crop files missing, e.g. {gone[:3]}")
         # Small shifts, turns and zooms cover the bone finder's own placement error.
@@ -45,7 +51,7 @@ class CropDataset(Dataset):
 
     def __getitem__(self, i):
         r = self.df.iloc[i]
-        x = read_grey(self.crops / f"{r['id']}.png")
+        x = read_grey(self.files[i])
         px = x.shape[0]
         x = torch.from_numpy(np.ascontiguousarray(x)).float().view(px, N, px).permute(1, 0, 2)[:, None] / 255
         # Each bone is normalised alone, so exposure differences across the film do not matter.
@@ -142,6 +148,11 @@ def train(a):
     if ckpt.exists() and not a.resume:
         raise SystemExit(f"{ckpt} exists: pass --resume or choose another --out")
     parts = {n: pd.read_csv(a.splits / f"{n}.csv", dtype={"id": str}) for n in ("train", "val", "test")}
+    if a.extra:
+        more = load_official_val(a.extra, "").drop(columns="cache").assign(crops=str(a.extra_crops))
+        if set(more["id"]) & set(pd.concat(parts.values())["id"]):
+            raise SystemExit("extra films share ids with the main set")
+        parts["train"] = pd.concat([parts["train"], more], ignore_index=True)  # validation and test never change
     for n, d in parts.items():
         d.to_csv(a.out / f"{n}.csv", index=False)
     kw = dict(batch_size=a.batch, num_workers=a.workers, pin_memory=device == "cuda", persistent_workers=a.workers > 0)
@@ -208,6 +219,8 @@ def parser():
     p.add_argument("--splits", type=Path, default=Path("runs/v2s_640"))
     p.add_argument("--crops", type=Path, default=Path("data/crops"))
     p.add_argument("--out", type=Path, default=Path("runs/perbone_v2s"))
+    p.add_argument("--extra", type=Path, help="label file of RSNA's official validation set, added to training only")
+    p.add_argument("--extra-crops", type=Path, default=Path("data/crops_official"))
     p.add_argument("--backbone", choices=sorted(BACKBONES), default="efficientnet_v2_s")
     p.add_argument("--epochs", type=int, default=30)
     p.add_argument("--batch", type=int, default=4)

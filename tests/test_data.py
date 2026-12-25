@@ -48,3 +48,20 @@ def test_labels(tmp_path):
     f.write_text("id,boneage,male\n1,120,True\n1,90,False\n")
     with pytest.raises(ValueError):
         load_labels(f)
+
+
+def test_extra_films_only_join_training():
+    from pathlib import Path
+
+    import pytest
+
+    from boneage.data import HandDataset, load_labels, load_official_val, split
+    csv, raw = Path("data/raw/official/val_raw.csv"), Path("data/raw/rsna/boneage-training-dataset.csv")
+    if not (csv.exists() and raw.exists()):
+        pytest.skip("needs the RSNA data")
+    more = load_official_val(csv, "data/cache/official_val")
+    train, val, test = split(load_labels(raw))
+    assert len(more) == 1425 and not set(more["id"]) & (set(train["id"]) | set(val["id"]) | set(test["id"]))
+    d = HandDataset(pd.concat([train[:3], more[:3]], ignore_index=True), "data/cache/640")
+    assert [f.parent.name for f in d.files] == ["640"] * 3 + ["official_val"] * 3
+    assert d[4][0].shape == (1, 640, 640) and float(d[4][2]) == more["age"][1]
