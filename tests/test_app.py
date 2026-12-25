@@ -1,0 +1,75 @@
+import json
+import threading
+import urllib.error
+import urllib.request
+
+import cv2
+import numpy as np
+import pytest
+import torch
+
+from boneage import analyse as A
+from boneage.app import make_server
+from boneage.bones import GUIDE_POINTS, KEYS
+from boneage.landmarks import LandmarkNet
+from boneage.model import WholeHandNet
+from boneage.perbone import PerBoneNet
+
+
+@pytest.fixture(scope="module")
+def analyser(tmp_path_factory):
+    d = tmp_path_factory.mktemp("m")
+    torch.save(LandmarkNet(False).state_dict(), d / "l.pt")
+    for n, net in (("p", PerBoneNet(True, "efficientnet_b0")), ("w", WholeHandNet(False))):
+        (d / n).mkdir()
+        torch.save({"model": net.state_dict(), "backbone": "efficientnet_b0"}, d / n / "best.pt")
+    (d / "p" / "explanations.json").write_text('{"interval": {"factor": 1.5}}')
+    return A.Analyser(d / "l.pt", d / "p", [d / "w"])
+
+
+def film():
+    return np.random.default_rng(0).integers(0, 255, (640, 640), np.uint8)
+
+
+def fake_points(conf):
+    p = np.array([[GUIDE_POINTS[k] for k in KEYS]])
+    return lambda m, imgs: (np.repeat(p, len(imgs), 0), np.repeat(np.array([conf]), len(imgs), 0))
+
+
+def test_explanation_adds_up(analyser, monkeypatch):
+    conf = np.full(13, .99)
+    conf[4] = .3
+    monkeypatch.setattr(A, "predict", fake_points(conf))
+    monkeypatch.setattr(A, "predict_any_rotation", lambda m, i: (np.array([GUIDE_POINTS[k] for k in KEYS]), conf))
+    r = analyser(film(), True)
+    b = r["bones"]
+    assert abs(sum(x["weight"] for x in b) - 1) < 1e-4 and abs(sum(x["effect_months"] for x in b)) < 1e-2
+    assert abs(sum(x["weight"] * x["age_months"] for x in b if x["found"]) - r["age_months"]) < 1e-2
+    assert b[4]["age_months"] is None and b[4]["weight"] == 0 and any("Metacarpal 3" in w or "Metacarpal 5" in w for w in r["warnings"])
+    assert r["range_months"][0] < r["age_months"] < r["range_months"][1]
+
+
+def test_no_age_is_given_when_the_hand_is_not_found(analyser, monkeypatch):
+    monkeypatch.setattr(A, "predict", fake_points(np.full(13, .1)))
+    monkeypatch.setattr(A, "predict_any_rotation", lambda m, i: (np.zeros((13, 2)), np.full(13, .1)))
+    r = analyser(film(), False)
+    assert r["age_months"] is None and r["warnings"]
+
+
+def test_server(analyser):
+    s = make_server(lambda f, male: {"shape": f.shape, "male": male}, 0)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+
+    def post(body, sex="male", kind="application/octet-stream"):
+        q = urllib.request.Request(f"http://127.0.0.1:{s.server_port}/api/analyse?sex={sex}", body, {"Content-Type": kind})
+        try:
+            r = urllib.request.urlopen(q)
+        except urllib.error.HTTPError as e:
+            r = e
+        return r.status, json.loads(r.read())
+    good = cv2.imencode(".png", film())[1].tobytes()
+    assert post(good) == (200, {"shape": [640, 640], "male": True})
+    assert post(b"not an image")[0] == 400
+    assert post(good, sex="x")[0] == 404 and post(good, kind="text/plain")[0] == 404
+    assert post(bytes(41 << 20))[0] == 413
+    s.shutdown()

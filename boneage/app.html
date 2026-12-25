@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bone age</title>
+<style>
+:root{--ink:#17252b;--mut:#5b6b72;--line:#d8e0e2;--bg:#f3f6f6;--card:#fff;--old:#b4501e;--young:#1c6a94;--acc:#0f6b5c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0 auto 0 0}label,button,select{font:inherit}
+.btn{border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:7px;padding:8px 14px;cursor:pointer}.btn:disabled{opacity:.45;cursor:default}
+.file{border:1px solid var(--line);border-radius:7px;padding:8px 14px;cursor:pointer;background:#fff;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file:focus-within,button:focus-visible,select:focus-visible,tr:focus-visible{outline:3px solid #e2a93b;outline-offset:1px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}select{padding:8px;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+main{max-width:1320px;margin:0 auto;padding:22px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+#film{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:1}#film img{width:100%;display:block}#film svg{position:absolute;inset:0;width:100%;height:100%}
+#age{font-size:34px;font-weight:650;line-height:1.2}#range,.note{color:var(--mut)}
+.warn{background:#fff4dc;border-left:4px solid #d79a1c;padding:8px 12px;margin:10px 0}
+#detail{display:flex;gap:16px;align-items:center;margin:16px 0;min-height:150px}#detail img{width:150px;height:150px;border-radius:8px;background:#000}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}th,td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;white-space:normal;vertical-align:bottom}@media(max-width:600px){th,td{padding:5px 4px;font-size:14px}}tbody tr{cursor:pointer}tbody tr.on{background:#e3efec}.old{color:var(--old)}.young{color:var(--young)}
+#empty,#msg{grid-column:1/-1;padding:40px 0;color:var(--mut)}footer{max-width:1320px;margin:auto;padding:0 24px 30px;color:var(--mut);font-size:14px}[hidden]{display:none!important}
+</style></head><body>
+<header><h1>Bone age</h1>
+<label class="file"><span id="name">Choose an X-ray</span><input id="file" type="file" accept="image/png,image/jpeg"></label>
+<label>Sex <select id="sex"><option value="">Select</option><option value="female">Female</option><option value="male">Male</option></select></label>
+<button class="btn" id="go" disabled>Analyse</button></header>
+<main><p id="empty">Choose a front-on X-ray of one hand and wrist, select the child's sex, then press Analyse. The image stays on this computer.</p><p id="msg" role="status" hidden></p>
+<div id="film" hidden><img id="img" alt="Uploaded hand X-ray"><svg id="marks" viewBox="0 0 640 640"></svg></div>
+<section id="res" hidden><div id="age"></div><div id="range"></div><p id="sum"></p><div id="warns"></div>
+<div id="detail"><img id="crop" alt=""><div><b id="bname"></b><div id="btext"></div></div></div>
+<div class="scroll"><table><thead><tr><th>Bone</th><th>Age from this bone</th><th>Weight</th><th>Effect on result</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Effect = weight × (age from this bone − result). <span class="old">Orange</span> bones look older than the result, <span class="young">blue</span> bones look younger.</p></section></main>
+<footer>Research prototype, not a diagnostic device. Bone age is not the same as a child's real age and must not be used to prove it.</footer>
+<script>
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';let R,sel;
+const yr=m=>{m=Math.round(m);return`${Math.floor(m/12)} y ${m%12} m`},sg=v=>(v<-0.05?'−':v>0.05?'+':'')+Math.abs(v).toFixed(1);
+const ready=()=>$('go').disabled=!($('file').files[0]&&$('sex').value);
+const show=(e,m)=>{$('empty').hidden=true;$('msg').hidden=!m;$('msg').textContent=m||'';$('film').hidden=$('res').hidden=!e};
+$('file').onchange=()=>{$('name').textContent=$('file').files[0]?.name||'Choose an X-ray';ready()};$('sex').onchange=ready;
+$('go').onclick=async()=>{$('go').disabled=true;show(false,'Analysing. This takes a few seconds.');
+ try{const r=await fetch('/api/analyse?sex='+$('sex').value,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:$('file').files[0]}),d=await r.json();
+  if(!r.ok)throw Error(d.error);R=d;render()}catch(e){show(false,e instanceof TypeError?'No answer from the app. Is it still running?':e.message)}ready()};
+function render(){show(true);$('img').src=R.image;$('marks').replaceChildren();$('rows').replaceChildren();
+ $('warns').replaceChildren(...R.warnings.map(w=>{const p=document.createElement('p');p.className='warn';p.textContent=w;return p}));
+ const ok=R.age_months!=null;$('age').textContent=ok?yr(R.age_months).replace(' y',' years').replace(' m',' months'):'No result';
+ $('range').textContent=(R.range_months?`90% range: ${yr(R.range_months[0])} to ${yr(R.range_months[1])}. `:'')+(R.whole_hand_months!=null&&ok?`Whole-hand check: ${yr(R.whole_hand_months)}.`:'');
+ $('sum').textContent=R.summary||'';$('detail').hidden=!ok;document.querySelector('.scroll').hidden=!ok;document.querySelector('.note').hidden=!ok;if(!ok)return;
+ for(const b of [...R.bones].sort((a,c)=>c.weight-a.weight)){const t=document.createElement('tr'),c=b.effect_months>0.05?'old':b.effect_months<-0.05?'young':'';
+  t.dataset.k=b.key;t.tabIndex=0;for(const[v,k]of b.found?[[b.name],[yr(b.age_months)],[(b.weight*100).toFixed(0)+'%'],[sg(b.effect_months)+' mo',c]]:[[b.name],['not found'],['–'],['–']]){const d=document.createElement('td');d.textContent=v;d.className=k||'';t.append(d)}
+  t.onclick=()=>pick(b.key);t.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();pick(b.key)}};$('rows').append(t);
+  if(b.found){const o=document.createElementNS(NS,'circle');o.setAttribute('cx',b.x);o.setAttribute('cy',b.y);o.setAttribute('r',6+40*b.weight);o.dataset.k=b.key;o.style.cursor='pointer';
+   o.setAttribute('fill','transparent');o.setAttribute('stroke',c=='old'?'#ff9a5c':c=='young'?'#6cc5f5':'#e8e8e8');o.setAttribute('stroke-width',2.5);o.onclick=()=>pick(b.key);$('marks').append(o)}}
+ pick([...R.bones].sort((a,c)=>c.weight-a.weight)[0].key)}
+function pick(k){const b=R.bones.find(x=>x.key==k);for(const t of $('rows').children)t.classList.toggle('on',t.dataset.k==k);
+ for(const o of $('marks').children)o.setAttribute('stroke-width',o.dataset.k==k?5:2.5);$('crop').src=b.crop;$('crop').alt=b.name+', close-up';$('bname').textContent=b.name;
+ $('btext').textContent=b.found?`Read alone, this bone suggests ${yr(b.age_months)}. It has ${(b.weight*100).toFixed(0)}% of the vote and moves the result by ${sg(b.effect_months)} months.`:'This bone was not found clearly, so it had no vote.'}
+</script></body></html>

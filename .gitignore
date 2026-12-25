@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# X-rays: get them from RSNA/Kaggle, they are not ours to redistribute
+data/
+# Keep results and logs, not weights (those are in the GitHub release)
+runs/*
+!runs/*/
+runs/**/*
+!runs/**/
+!runs/**/log.jsonl
+!runs/**/explanations.json
+!runs/**/choice.json
+!runs/**/test_result.json
+!runs/queue.log

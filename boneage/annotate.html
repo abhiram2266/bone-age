@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mark growth plates</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;height:100vh;display:grid;grid-template-columns:minmax(0,1fr) 330px;background:#111416;color:#e4e8ea;font:15px/1.45 system-ui,sans-serif}
+#stage{display:grid;place-items:center;min-height:0;min-width:0}
+canvas#c{cursor:crosshair;touch-action:none}
+aside{padding:12px 16px;background:#1b2023;display:flex;flex-direction:column;gap:8px;overflow:auto}
+h1{font-size:17px;margin:0}#now{flex-shrink:0;background:#263036;border-radius:8px;padding:8px 12px;min-height:74px}
+#now b{display:block;color:#ffc857;font-size:17px}
+ol{list-style:none;margin:0;padding:0;columns:2;column-gap:4px}li{break-inside:avoid}
+li button{width:100%;text-align:left;border:0;background:none;color:#aeb8bd;padding:1px 8px;font:inherit;font-size:13px;white-space:nowrap;border-radius:5px;cursor:pointer}
+li.set button{color:#7fd6a4}li.cur button{background:#263036;color:#ffc857}
+.row{display:flex;gap:8px}.row button{flex:1;padding:9px 6px;border:0;border-radius:7px;background:#34414a;color:#fff;font:inherit;cursor:pointer}
+.row button:disabled{opacity:.4;cursor:default}#next{background:#247a55}
+button:focus-visible{outline:2px solid #ffc857}#msg{color:#ff9d8a;min-height:1.4em}small{color:#97a3a9}
+canvas#guide{width:100%;border-radius:8px;background:#000}canvas#lens{width:100%;border-radius:8px;background:#000}
+</style></head><body>
+<div id="stage"><canvas id="c"></canvas></div>
+<aside>
+<div><h1>Mark growth plates</h1><small id="prog"></small></div>
+<div id="now"></div><small>Example: click this same spot on your X-ray</small><canvas id="guide" width="580" height="330"></canvas><small>Zoom at your pointer</small><canvas id="lens" width="290" height="150"></canvas><ol id="list"></ol>
+<div class="row"><button id="undo">Undo (Z)</button><button id="skip">Skip (S)</button></div>
+<div class="row"><button id="prev">Back (A)</button><button id="next">Save, next (D)</button></div>
+<div id="msg" role="status"></div>
+<small>Click the centre of the growth plate. If it has fused, click where it was. In small children with no separate bone end yet, click the end of the shaft. Drag a point to move it. Skip images that show two hands or hide any of the 13 bones.</small>
+</aside>
+<script>
+const G=new Image();const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),lens=$('lens'),lg=lens.getContext('2d');
+let S,i=0,pts={},cur=0,img=new Image(),drag=null,mouse=null,busy=false;
+const keys=()=>S.bones.map(b=>b[0]),id=()=>S.ids[i];
+function firstOpen(){const k=keys().findIndex(k=>!pts[k]);return k<0?keys().length:k}
+function load(n){i=Math.max(0,Math.min(S.ids.length-1,n));
+ const m=S.marks[id()];pts=structuredClone(m&&m.status=='done'?m.points:(m?m.points:S.proposals[id()])||{});
+ cur=firstOpen();drag=mouse=null;$('msg').textContent=m&&m.status=='skipped'?'This image was skipped earlier.':'';
+ img=new Image();img.onload=draw;img.onerror=()=>$('msg').textContent='Could not load this image.';img.src='/image/'+id();ui()}
+function ui(){const v=Object.values(S.marks),d=v.filter(m=>m.status=='done').length;
+ $('prog').textContent=`Image ${i+1} of ${S.ids.length} · ${d} marked · ${v.length-d} skipped`;
+ const b=S.bones[cur];$('now').innerHTML=b?`<b>${cur+1}. ${b[1]}</b>${b[2]}`:'<b>All 13 marked</b>Check the points, then save.';
+ $('list').replaceChildren(...S.bones.map((b,n)=>{const l=document.createElement('li'),t=document.createElement('button');
+  t.textContent=`${n+1}. ${b[1]}${pts[b[0]]?' ✓':''}`;t.onclick=()=>{cur=n;ui();draw()};l.append(t);
+  l.className=(pts[b[0]]?'set ':'')+(n==cur?'cur':'');return l}));
+ guide();$('next').disabled=busy||firstOpen()<keys().length;$('prev').disabled=i==0;$('undo').disabled=!Object.keys(pts).length}
+function guide(){const x=$('guide').getContext('2d'),b=S.bones[cur];x.fillStyle='#000';x.fillRect(0,0,580,330);if(!G.complete||!b)return;
+ const [a,d]=S.guide.points[b[0]],k=330/580,ring=(u,v,r)=>{x.strokeStyle='#ffc857';x.lineWidth=4;x.beginPath();x.arc(u,v,r,0,7);x.stroke()};
+ x.drawImage(G,55,60,500,580,0,0,500*k,330);ring((a-55)*k,(d-60)*k,13);
+ x.drawImage(G,a-30,d-35,60,70,295,0,285,330);ring(437,165,13)}
+function draw(){const r=$('stage').getBoundingClientRect(),s=Math.floor(Math.min(r.width,r.height)-16);
+ if(c.width!=s)c.width=c.height=s;const k=s/640;g.drawImage(img,0,0,s,s);g.font='13px system-ui';
+ keys().forEach((q,n)=>{const p=pts[q];if(!p)return;const x=p[0]*k,y=p[1]*k;g.strokeStyle=n==cur?'#ffc857':'#5fe3a1';g.lineWidth=2;
+  g.beginPath();g.arc(x,y,7,0,7);g.stroke();g.fillStyle='#000';g.fillText(n+1,x+11,y+5);g.fillStyle=g.strokeStyle;g.fillText(n+1,x+10,y+4)});
+ lg.fillStyle='#000';lg.fillRect(0,0,290,150);if(mouse){const w=290/5,h=150/5;lg.drawImage(img,mouse[0]-w/2,mouse[1]-h/2,w,h,0,0,290,150);
+  lg.strokeStyle='#ffc857';lg.beginPath();lg.moveTo(145,60);lg.lineTo(145,90);lg.moveTo(130,75);lg.lineTo(160,75);lg.stroke()}}
+const at=e=>{const r=c.getBoundingClientRect(),f=v=>Math.round(Math.max(0,Math.min(640,v))*10)/10;return[f((e.clientX-r.left)*640/r.width),f((e.clientY-r.top)*640/r.height)]};
+c.onpointerdown=e=>{const p=at(e);drag=keys().find(k=>pts[k]&&Math.hypot(pts[k][0]-p[0],pts[k][1]-p[1])<9)||null;
+ if(drag){cur=keys().indexOf(drag)}else{if(cur>=keys().length)return;pts[keys()[cur]]=p;cur=firstOpen()}c.setPointerCapture(e.pointerId);ui();draw()};
+c.onpointermove=e=>{mouse=at(e);if(drag)pts[drag]=mouse;draw()};
+c.onpointerup=()=>{if(drag){drag=null;cur=firstOpen();ui();draw()}};
+async function save(status){if(busy||(status=='done'&&firstOpen()<keys().length))return;busy=true;ui();
+ try{const rec={status,points:pts},r=await fetch('/api/mark/'+id(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)});
+  if(!r.ok)throw 0;S.marks[id()]=rec;busy=false;if(i+1<S.ids.length)load(i+1);else{ui();$('msg').textContent='Saved. That was the last image.'}}
+ catch{busy=false;ui();$('msg').textContent='Not saved. Is the tool still running?'}}
+function undo(){const k=Object.keys(pts).pop();if(k){delete pts[k];cur=keys().indexOf(k);ui();draw()}}
+$('next').onclick=()=>save('done');$('skip').onclick=()=>save('skipped');$('undo').onclick=undo;$('prev').onclick=()=>load(i-1);
+onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.repeat)return;({z:undo,s:()=>save('skipped'),d:()=>save('done'),a:()=>load(i-1)}[e.key.toLowerCase()]||(()=>{}))()};
+onresize=()=>S&&draw();
+fetch('/api/state').then(r=>r.json()).then(s=>{S=s;G.onload=guide;G.src='/image/'+S.guide.id;const n=S.ids.findIndex(x=>!S.marks[x]);load(n<0?S.ids.length-1:n)});
+</script></body></html>

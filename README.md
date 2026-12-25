@@ -1,0 +1,77 @@
+# Explainable bone age
+
+Estimates bone age from a hand X-ray and shows which bones drove the result.
+**Research prototype. Not a diagnostic device.**
+
+## Results so far
+Measured on 1,261 validation X-rays that were not used for training. The best version of each model was picked on
+these same X-rays, so the numbers may be slightly flattering. The 1,262 test X-rays have not been scored yet.
+
+| Model | Average error (months) | Girls | Boys | Within 12 months |
+|---|---|---|---|---|
+| Whole hand (EfficientNetV2-S) | 5.62 | 5.91 | 5.37 | 89.7% |
+| Per bone, used in the app | 5.81 | 6.23 | 5.46 | 88.7% |
+
+- The bones' ages times their weights add up exactly to the result.
+- Bone weights matter only modestly: every bone gets about 7-8% on average, and equal weights are just 0.025 months worse.
+- The app's 90% range covered 90.1% of hands not used to set it.
+- Known weak spots: girls over 16 (about 18 months too young, only 6 cases), and 13 hands more than 24 months off.
+- The first per-bone run failed: batch normalisation let bones see each other during training. Fixed, with a test.
+
+## Phases
+1. Whole-hand baseline: done, more networks in training
+2. Locate the 13 TW3 bone regions: done
+3. One estimate per bone, combined into a weighted age: done
+4. Growth plate stages and measurements: not built, the data has no stage labels
+5. Validation: pending
+6. App with interactive X-ray and report: working
+
+## Trained models
+Weights are attached to the GitHub release, one file per model. Put each one at `runs/<name>/best.pt`,
+for example `v2s_640.pt` becomes `runs/v2s_640/best.pt`.
+
+## Phase 1
+Get the RSNA 2017 bone age data (about 10 GB from Kaggle, `kmader/rsna-bone-age`):
+
+
+    .venv\Scripts\activate
+    python scripts/download_rsna.py
+    python scripts/extract_rsna.py
+    python -m boneage.preprocess --images data/raw/rsna/boneage-training-dataset/boneage-training-dataset
+    python -m boneage.train --csv data/raw/rsna/boneage-training-dataset.csv
+
+Add `--resume` to continue a stopped run. Lower `--batch` if the GPU runs out of memory.
+`test.csv` in each run folder is the held-out test split: leave it alone until phase 5.
+
+Train all three networks unattended: `python scripts/train_queue.py`
+Compare them on the validation images: `python -m boneage.evaluate runs/v2s_640 runs/convnext_640 runs/b0_640`
+
+## Phase 2: finding the 13 bones
+`annotations/keypoints_ai.json` holds the marked growth plates. They were placed and checked by an AI
+(Claude), **not by a clinician**. Growth plates that cannot be seen are listed as `not_visible`, never estimated.
+
+    python -m boneage.landmarks train --out runs/landmarks_r2 --hold 2690 6862 11881 7840
+    python scripts/locate_all.py runs/landmarks_r2/best.pt data/landmarks.json
+    python -m boneage.crops --landmarks data/landmarks.json --images data/raw/rsna/boneage-training-dataset/boneage-training-dataset
+
+To add or correct marks by hand, run `python -m boneage.annotate`. Marks made there take priority over the AI's.
+
+## Phase 3: per-bone model
+Each bone is read alone and gives its own age; the result is exactly their weighted average.
+Bones learn from the hand's overall bone age, because the dataset has no per-bone labels.
+
+    python -m boneage.perbone
+    python -m boneage.check_explanations runs/perbone_v2s
+
+## App
+
+    python -m boneage.app
+
+Open http://127.0.0.1:8770. It needs a trained per-bone model.
+
+Tests: `python -m pytest`
+
+## Data and credit
+X-rays are not included. They come from the RSNA Pediatric Bone Age Challenge (2017), which allows academic, educational
+and other non-commercial use with attribution: Halabi SS et al., *The RSNA Pediatric Bone Age Machine Learning
+Challenge*, Radiology 2019. `annotations/marking_guide.png` shows one film from that set.
