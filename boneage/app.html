@@ -1,56 +1,154 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bone age</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Bone age</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23e6eef7' stroke-width='4'/%3E%3C/svg%3E">
 <style>
-:root{--ink:#17252b;--mut:#5b6b72;--line:#d8e0e2;--bg:#f3f6f6;--card:#fff;--old:#b4501e;--young:#1c6a94;--acc:#0f6b5c}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
-header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line)}
-h1{font-size:20px;margin:0 auto 0 0}label,button,select{font:inherit}
-.btn{border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:7px;padding:8px 14px;cursor:pointer}.btn:disabled{opacity:.45;cursor:default}
-.file{border:1px solid var(--line);border-radius:7px;padding:8px 14px;cursor:pointer;background:#fff;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.file:focus-within,button:focus-visible,select:focus-visible,tr:focus-visible{outline:3px solid #e2a93b;outline-offset:1px}
-input[type=file]{position:absolute;opacity:0;width:1px;height:1px}select{padding:8px;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink)}
-main{max-width:1320px;margin:0 auto;padding:22px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-#film{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:1}#film img{width:100%;display:block}#film svg{position:absolute;inset:0;width:100%;height:100%}
-#age{font-size:34px;font-weight:650;line-height:1.2}#range,.note{color:var(--mut)}
-.warn{background:#fff4dc;border-left:4px solid #d79a1c;padding:8px 12px;margin:10px 0}
-#detail{display:flex;gap:16px;align-items:center;margin:16px 0;min-height:150px}#detail img{width:150px;height:150px;border-radius:8px;background:#000}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}th,td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;white-space:normal;vertical-align:bottom}@media(max-width:600px){th,td{padding:5px 4px;font-size:14px}}tbody tr{cursor:pointer}tbody tr.on{background:#e3efec}.old{color:var(--old)}.young{color:var(--young)}
-#empty,#msg{grid-column:1/-1;padding:40px 0;color:var(--mut)}footer{max-width:1320px;margin:auto;padding:0 24px 30px;color:var(--mut);font-size:14px}[hidden]{display:none!important}
+/* A dark reading room: black page, blue film base, the X-ray is the light source. Nothing moves while idle. */
+:root{--room:#000;--base:#0b1626;--edge:#22344d;--silver:#e6eef7;--dim:#93a6bd;--old:#ffb36b;--young:#74baff;--out:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--room);color:var(--silver);font:17px/1.5 Bahnschrift,"DIN Alternate","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1480px;margin:auto;padding:0 28px}
+header{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;}
+header.wrap{padding-top:20px;padding-bottom:20px}
+h1{font-size:25px;font-weight:600;margin:0 auto 0 0}
+button,.file,.sex span{font:inherit;border-radius:6px;padding:9px 16px;cursor:pointer;transition:background .2s,color .2s,border-color .2s,box-shadow .3s}
+.file{border:1px solid var(--edge);max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file:hover{border-color:var(--dim)}
+.sex{border:1px solid var(--edge);border-radius:6px;padding:0;margin:0;display:flex}.sex span{display:block;color:var(--dim)}.sex span:hover{color:var(--silver)}
+.sex input:checked+span{background:var(--edge);color:#fff}
+#go{border:0;background:var(--silver);color:#07101c;font-weight:600}#go:not(:disabled):hover{box-shadow:0 0 28px #bcd8ff80}#go:disabled{background:var(--base);color:var(--dim);cursor:default}
+input[type=file],.sex input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within,.sex input:focus-visible+span,button:focus-visible,tr:focus-visible{outline:2px solid #fff;outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:start}
+#film{position:sticky;top:16px;aspect-ratio:1;width:100%;max-width:calc(100vh - 32px);margin:0 auto;overflow:hidden;border-radius:4px}
+#film img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#film svg{position:absolute;inset:0;width:100%;height:100%}
+#film.drop{box-shadow:inset 0 0 0 2px var(--silver)}
+#guide path{fill:none;stroke:#3d5a80;stroke-width:2;stroke-linecap:round}#guide circle{fill:var(--silver);filter:drop-shadow(0 0 7px #a9d0ff)}
+#sweep{position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 0,#b9dcff66 49%,#fff 50%,transparent 50.4%);transform:translateY(-50%)}
+.busy #sweep{animation:sweep 1.7s ease-in-out infinite alternate}@keyframes sweep{to{transform:translateY(50%)}}
+#marks g{cursor:pointer}#marks .halo{fill:transparent;stroke:#000;stroke-width:6;opacity:.55}#marks .ring{fill:none;stroke-width:3;transition:stroke-width .25s}#marks .on .ring{stroke-width:6}
+#shade{fill:#000;opacity:0;transition:opacity .35s;pointer-events:none}#shade.on{opacity:.62}#hole{transition:cx .5s var(--out),cy .5s var(--out)}
+.old{color:var(--old)}.young{color:var(--young)}.even{color:var(--silver)}#marks .ring,#pts circle{stroke:currentColor}
+#intro{align-self:center}#intro h2,#age{font-size:clamp(40px,5vw,72px);font-weight:600;font-stretch:85%;line-height:1.02;margin:0 0 20px;text-wrap:balance}
+#intro p{max-width:46ch;color:var(--dim);margin:0 0 14px}#intro p.say{color:var(--silver);font-size:20px}
+#sum{max-width:58ch;margin:0 0 8px}.dim{color:var(--dim)}
+.warn{border:1px solid var(--old);color:var(--old);border-radius:6px;padding:10px 14px;margin:12px 0;max-width:62ch}
+#scale{display:block;width:100%;height:170px;margin-top:18px;overflow:visible}#scale text{fill:var(--dim);font-size:14px;text-anchor:middle}
+#band{fill:#17304f}#axis line{stroke:#5a7391}#mean{stroke:#fff;stroke-width:3}#whole{fill:none;stroke:var(--dim);stroke-width:2}
+#pts circle{fill:#000;stroke-width:3;cursor:pointer;transition:fill .2s}#pts circle.on{fill:currentColor}
+#key{display:flex;flex-wrap:wrap;gap:4px 24px;color:var(--dim);font-size:15px;margin:6px 0 26px}#key svg{width:18px;height:14px;vertical-align:-1px;margin-right:7px}
+#detail{display:flex;gap:22px;align-items:center;background:var(--base);border-radius:6px;margin-bottom:22px;overflow:hidden}
+#detail img{width:180px;height:180px;flex:none}#detail b{font-size:21px;font-weight:600}#detail p{margin:4px 18px 0 0;max-width:44ch}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid #15233a}th{color:var(--dim);font-weight:400;font-size:15px;white-space:normal;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left}tbody tr{cursor:pointer;transition:background .2s}tbody tr:hover,tbody tr.on{background:var(--base)}tr:focus-visible{outline-offset:-2px}
+.bar{width:26%;padding:0}.bar i{display:block;position:relative;height:10px;background:linear-gradient(#5a7391,#5a7391) center/1px 100% no-repeat}.bar u{position:absolute;top:0;height:100%;background:currentColor;border-radius:2px}
+footer{color:var(--dim);font-size:15px;}footer.wrap{padding-top:36px;padding-bottom:36px}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr);gap:28px}#film{position:relative;top:0}}
+@media(max-width:560px){.wrap{padding-left:16px;padding-right:16px}h1{width:100%}th,td{padding:7px 4px;font-size:15px}.bar{display:none}#detail img{width:120px;height:120px}#detail{gap:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.busy #sweep{animation:none;opacity:0}}
 </style></head><body>
-<header><h1>Bone age</h1>
+<header class="wrap"><h1>Bone age</h1>
 <label class="file"><span id="name">Choose an X-ray</span><input id="file" type="file" accept="image/png,image/jpeg"></label>
-<label>Sex <select id="sex"><option value="">Select</option><option value="female">Female</option><option value="male">Male</option></select></label>
-<button class="btn" id="go" disabled>Analyse</button></header>
-<main><p id="empty">Choose a front-on X-ray of one hand and wrist, select the child's sex, then press Analyse. The image stays on this computer.</p><p id="msg" role="status" hidden></p>
-<div id="film" hidden><img id="img" alt="Uploaded hand X-ray"><svg id="marks" viewBox="0 0 640 640"></svg></div>
-<section id="res" hidden><div id="age"></div><div id="range"></div><p id="sum"></p><div id="warns"></div>
-<div id="detail"><img id="crop" alt=""><div><b id="bname"></b><div id="btext"></div></div></div>
-<div class="scroll"><table><thead><tr><th>Bone</th><th>Age from this bone</th><th>Weight</th><th>Effect on result</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="note">Effect = weight × (age from this bone − result). <span class="old">Orange</span> bones look older than the result, <span class="young">blue</span> bones look younger.</p></section></main>
-<footer>Research prototype, not a diagnostic device. Bone age is not the same as a child's real age and must not be used to prove it.</footer>
+<fieldset class="sex" id="sex" aria-label="Child's sex"><label><input type="radio" name="s" value="female"><span>Girl</span></label><label><input type="radio" name="s" value="male"><span>Boy</span></label></fieldset>
+<button id="go" disabled>Analyse</button></header>
+<main class="wrap">
+<div id="film"><img id="img" alt="Hand X-ray" hidden>
+<svg id="guide" viewBox="100 80 450 540" aria-hidden="true"></svg>
+<svg id="marks" viewBox="0 0 640 640" aria-hidden="true"><mask id="m"><rect width="640" height="640" fill="#fff"/><circle id="hole" r="62" cx="320" cy="320"/></mask><rect id="shade" width="640" height="640" mask="url(#m)"/><g id="rings"></g></svg>
+<div id="sweep" hidden></div></div>
+<section id="intro"><h2 id="head">Thirteen bones, one age</h2><p class="say" id="say" role="status">Drop in a front-on X-ray of one hand and wrist, choose girl or boy, then press Analyse.</p>
+<p id="more">Each lit point is a bone the app reads. Every bone gives its own age, and the result is their weighted average, so you can see what each one added.</p><p id="local">The X-ray stays on this computer.</p></section>
+<section id="res" hidden><h2 id="age" tabindex="-1"></h2><p id="sum"></p><div id="warns"></div>
+<div id="parts"><svg id="scale" role="img" aria-label="Age suggested by each bone, with the result and its 90% range"><rect id="band"/><g id="axis"></g><path id="whole"/><line id="mean"/><g id="pts"></g></svg>
+<div id="key"></div>
+<div id="detail"><img id="crop" alt=""><div aria-live="polite"><b id="bname"></b><p id="where" class="dim"></p><p id="btext"></p></div></div>
+<table><thead><tr><th>Bone</th><th>Age from this bone</th><th>Share of vote</th><th>Effect in months</th><th class="bar"></th></tr></thead><tbody id="rows"></tbody></table>
+<p class="dim">Effect is the bone's share of the vote times how far its age is from the result. <span class="old">Orange</span> bones look older than the result and <span class="young">blue</span> bones look younger.</p></div></section>
+</main>
+<footer class="wrap">Research prototype, not a diagnostic device. Bone age is not the same as a child's real age and must not be used to prove it.</footer>
 <script>
-const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';let R,sel;
-const yr=m=>{m=Math.round(m);return`${Math.floor(m/12)} y ${m%12} m`},sg=v=>(v<-0.05?'−':v>0.05?'+':'')+Math.abs(v).toFixed(1);
-const ready=()=>$('go').disabled=!($('file').files[0]&&$('sex').value);
-const show=(e,m)=>{$('empty').hidden=true;$('msg').hidden=!m;$('msg').textContent=m||'';$('film').hidden=$('res').hidden=!e};
-$('file').onchange=()=>{$('name').textContent=$('file').files[0]?.name||'Choose an X-ray';ready()};$('sex').onchange=ready;
-$('go').onclick=async()=>{$('go').disabled=true;show(false,'Analysing. This takes a few seconds.');
- try{const r=await fetch('/api/analyse?sex='+$('sex').value,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:$('file').files[0]}),d=await r.json();
-  if(!r.ok)throw Error(d.error);R=d;render()}catch(e){show(false,e instanceof TypeError?'No answer from the app. Is it still running?':e.message)}ready()};
-function render(){show(true);$('img').src=R.image;$('marks').replaceChildren();$('rows').replaceChildren();
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,OUT='cubic-bezier(.16,1,.3,1)';
+// The hand on the start screen: the same 13 places, marked on a real example film.
+const GUIDE={radius:[309,573],ulna:[250,579],mc1:[374,487],mc3:[305,343],mc5:[224.5,371],pp1:[442,408],pp3:[309.5,302.5],pp5:[211,343],mp3:[311.5,194],mp5:[171.5,275],dp1:[488.5,354],dp3:[306.5,126],dp5:[151.5,237]};
+// Same descriptions as bones.py.
+const WHERE={"radius": "Growth plate at the wrist end of the radius (forearm bone on the thumb side)", "ulna": "Growth plate at the wrist end of the ulna (forearm bone on the little finger side)", "mc1": "Thumb: base of the metacarpal, near the wrist", "mc3": "Middle finger: head of the metacarpal, at the knuckle", "mc5": "Little finger: head of the metacarpal, at the knuckle", "pp1": "Thumb: base of the first finger bone, just past the knuckle", "pp3": "Middle finger: base of the first finger bone, just past the knuckle", "pp5": "Little finger: base of the first finger bone, just past the knuckle", "mp3": "Middle finger: base of the middle bone", "mp5": "Little finger: base of the middle bone", "dp1": "Thumb: base of the fingertip bone", "dp3": "Middle finger: base of the fingertip bone", "dp5": "Little finger: base of the fingertip bone"};
+const RAYS=[['radius','mc1','pp1','dp1'],['radius','mc3','pp3','mp3','dp3'],['ulna','mc5','pp5','mp5','dp5'],['radius','ulna']];
+let R,file,url,busy=false;
+const el=(n,a={},p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);p?.append(e);return e};
+const move=(e,frames,duration,delay=0)=>calm||e.animate(frames,{duration,delay,easing:OUT,fill:'backwards'});
+const yr=m=>{m=Math.round(m);return`${Math.floor(m/12)} y ${m%12} m`},sg=v=>(v<-.05?'−':v>.05?'+':'')+Math.abs(v).toFixed(1);
+const tone=b=>b.effect_months>.05?'old':b.effect_months<-.05?'young':'even',sex=()=>document.querySelector('[name=s]:checked')?.value;
+const ready=()=>{$('go').disabled=busy||!(file&&sex());$('file').disabled=$('sex').disabled=busy};
+
+for(const r of RAYS){const p=el('path',{d:'M'+r.map(k=>GUIDE[k]).join('L')},$('guide')),n=p.getTotalLength();move(p,[{strokeDasharray:n,strokeDashoffset:n},{strokeDasharray:n,strokeDashoffset:0}],1500,150)}
+Object.values(GUIDE).forEach(([x,y])=>{const c=el('circle',{cx:x,cy:y,r:6},$('guide'));move(c,[{opacity:0,r:'18px'},{opacity:1,r:'6px'}],700,250+(600-y)*1.6)});
+
+function note(title,text,first){$('res').hidden=true;$('intro').hidden=false;$('head').textContent=title;$('say').textContent=text;$('more').hidden=$('local').hidden=!first}
+// A new film or a different sex makes the old result wrong, so it is cleared at once.
+function reset(){R=null;$('rings').replaceChildren();$('shade').classList.remove('on');
+ if(!file)return;$('guide').style.display='none';$('img').src=url;$('img').hidden=false;
+ note('Ready when you are',sex()?'Press Analyse to read this X-ray.':"Choose girl or boy. Bones mature at different ages, so the result depends on it.")}
+function take(f){if(!f||busy)return;file=f;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);$('name').textContent=f.name;reset();ready()}
+$('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
+$('sex').onchange=()=>{reset();ready()};
+$('img').onerror=()=>{$('img').hidden=true};
+addEventListener('dragover',e=>{e.preventDefault();$('film').classList.add('drop')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('film').classList.remove('drop')});
+addEventListener('drop',e=>{e.preventDefault();$('film').classList.remove('drop');take(e.dataTransfer.files[0])});
+
+$('go').onclick=async()=>{reset();busy=true;ready();$('film').classList.add('busy');$('sweep').hidden=false;note('Reading the bones','This takes a few seconds.');
+ let bad;try{const r=await fetch('/api/analyse?sex='+sex(),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file}),d=await r.json();
+  if(!r.ok)throw Error(d.error);R=d}catch(e){bad=e instanceof TypeError?'The app did not answer. Check that it is still running, then press Analyse again.':e.message}
+ busy=false;ready();$('film').classList.remove('busy');$('sweep').hidden=true;bad?note('No result',bad):render()};
+
+function render(){
+ $('intro').hidden=true;$('res').hidden=false;$('img').hidden=false;$('img').src=R.image;
+ move($('img'),[{filter:'brightness(2.6) contrast(.35) blur(7px)'},{filter:'none'}],1100);
+ const ok=R.age_months!=null;$('parts').hidden=!ok;
  $('warns').replaceChildren(...R.warnings.map(w=>{const p=document.createElement('p');p.className='warn';p.textContent=w;return p}));
- const ok=R.age_months!=null;$('age').textContent=ok?yr(R.age_months).replace(' y',' years').replace(' m',' months'):'No result';
- $('range').textContent=(R.range_months?`90% range: ${yr(R.range_months[0])} to ${yr(R.range_months[1])}. `:'')+(R.whole_hand_months!=null&&ok?`Whole-hand check: ${yr(R.whole_hand_months)}.`:'');
- $('sum').textContent=R.summary||'';$('detail').hidden=!ok;document.querySelector('.scroll').hidden=!ok;document.querySelector('.note').hidden=!ok;if(!ok)return;
- for(const b of [...R.bones].sort((a,c)=>c.weight-a.weight)){const t=document.createElement('tr'),c=b.effect_months>0.05?'old':b.effect_months<-0.05?'young':'';
-  t.dataset.k=b.key;t.tabIndex=0;for(const[v,k]of b.found?[[b.name],[yr(b.age_months)],[(b.weight*100).toFixed(0)+'%'],[sg(b.effect_months)+' mo',c]]:[[b.name],['not found'],['–'],['–']]){const d=document.createElement('td');d.textContent=v;d.className=k||'';t.append(d)}
-  t.onclick=()=>pick(b.key);t.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();pick(b.key)}};$('rows').append(t);
-  if(b.found){const o=document.createElementNS(NS,'circle');o.setAttribute('cx',b.x);o.setAttribute('cy',b.y);o.setAttribute('r',6+40*b.weight);o.dataset.k=b.key;o.style.cursor='pointer';
-   o.setAttribute('fill','transparent');o.setAttribute('stroke',c=='old'?'#ff9a5c':c=='young'?'#6cc5f5':'#e8e8e8');o.setAttribute('stroke-width',2.5);o.onclick=()=>pick(b.key);$('marks').append(o)}}
- pick([...R.bones].sort((a,c)=>c.weight-a.weight)[0].key)}
-function pick(k){const b=R.bones.find(x=>x.key==k);for(const t of $('rows').children)t.classList.toggle('on',t.dataset.k==k);
- for(const o of $('marks').children)o.setAttribute('stroke-width',o.dataset.k==k?5:2.5);$('crop').src=b.crop;$('crop').alt=b.name+', close-up';$('bname').textContent=b.name;
- $('btext').textContent=b.found?`Read alone, this bone suggests ${yr(b.age_months)}. It has ${(b.weight*100).toFixed(0)}% of the vote and moves the result by ${sg(b.effect_months)} months.`:'This bone was not found clearly, so it had no vote.'}
+ $('age').textContent=ok?yr(R.age_months).replace(' y',' years').replace(' m',' months'):'No result';
+ $('sum').textContent=ok?R.summary.replace(/^.*?\. /,''):'';
+ $('age').focus({preventScroll:true});$('age').style.outline='none';
+ if(!ok)return;
+ move($('age'),[{opacity:0,filter:'blur(14px)'},{opacity:1,filter:'none'}],900,1000);
+ const found=R.bones.filter(b=>b.found);
+ found.forEach((b,i)=>{const g=el('g',{class:tone(b)},$('rings'));g.dataset.k=b.key;g.style.transform=`translate(${b.x}px,${b.y}px)`;
+  el('circle',{class:'halo',r:18},g);el('circle',{class:'ring',r:18},g);g.onclick=()=>pick(b.key,true);
+  const[x,y]=GUIDE[b.key];move(g,[{opacity:0,transform:`translate(${x}px,${y}px) scale(.3)`},{opacity:1,transform:`translate(${b.x}px,${b.y}px)`}],900,200+i*55)});
+ scale(true);
+ const key=[['<rect width="18" height="14" fill="#17304f"/>',R.range_months&&`90% range, ${yr(R.range_months[0])} to ${yr(R.range_months[1])}`],['<path d="M9 0V14" stroke="#fff" stroke-width="3"/>','Result'],['<path d="M3 1L9 11L15 1Z" fill="none" stroke="#93a6bd" stroke-width="2"/>',R.whole_hand_months!=null&&`Separate whole-hand check, ${yr(R.whole_hand_months)}`]];
+ $('key').replaceChildren(...key.filter(k=>k[1]).map(([s,t])=>{const d=document.createElement('span');d.innerHTML=`<svg viewBox="0 0 18 14" aria-hidden="true">${s}</svg>`;d.append(t);return d}));
+ const top=Math.max(.1,...found.map(b=>Math.abs(b.effect_months)));
+ $('rows').replaceChildren(...[...R.bones].sort((a,b)=>b.effect_months-a.effect_months).map((b,i)=>{const t=document.createElement('tr'),c=tone(b);t.dataset.k=b.key;t.tabIndex=0;
+  for(const[v,k]of b.found?[[b.name],[yr(b.age_months)],[(b.weight*100).toFixed(1)+'%'],[sg(b.effect_months),c]]:[[b.name],['not found'],['none'],['none']]){const d=document.createElement('td');d.textContent=v;d.className=k||'';t.append(d)}
+  const d=document.createElement('td');d.className='bar '+c;if(b.found){const l=document.createElement('i'),u=document.createElement('u'),neg=b.effect_months<0;u.style.width=Math.abs(b.effect_months)/top*50+'%';u.style[neg?'right':'left']='50%';u.style.transformOrigin=neg?'right':'left';l.append(u);d.append(l);move(u,[{transform:'scaleX(0)'},{transform:'none'}],700,1100+i*35)}t.append(d);
+  t.onclick=()=>pick(b.key,true);t.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();pick(b.key,true)}};return t}));
+ pick(found.reduce((a,b)=>Math.abs(b.effect_months)>Math.abs(a.effect_months)?b:a).key)}
+
+// Every bone sits at its own age; the white line is their weighted average.
+function scale(first){
+ const W=$('scale').clientWidth,Y=132,r=8,f=R.bones.filter(b=>b.found),v=[...f.map(b=>b.age_months),...(R.range_months||[]),R.age_months,...(R.whole_hand_months!=null?[R.whole_hand_months]:[])];
+ const lo=Math.min(...v)-3,hi=Math.max(...v)+3,X=m=>14+(m-lo)/(hi-lo)*(W-28),set=(i,a)=>{for(const k in a)$(i).setAttribute(k,a[k])};
+ $('scale').setAttribute('viewBox',`0 0 ${W} 170`);$('axis').replaceChildren();$('pts').replaceChildren();
+ el('line',{x1:0,x2:W,y1:Y,y2:Y},$('axis'));
+ const px=(W-28)/(hi-lo)*12,step=[1,2,4].find(s=>s*px>62)||6;
+ for(let y=Math.ceil(lo/12);y*12<=hi;y++){const s=y%step==0;el('line',{x1:X(y*12),x2:X(y*12),y1:Y,y2:Y+(s?9:5)},$('axis'));if(s)el('text',{x:X(y*12),y:Y+27},$('axis')).textContent=y+(y==1?' year':' years')}
+ if(R.range_months)set('band',{x:X(R.range_months[0]),width:X(R.range_months[1])-X(R.range_months[0]),y:10,height:Y-10});
+ set('mean',{x1:X(R.age_months),x2:X(R.age_months),y1:0,y2:Y});
+ if(R.whole_hand_months!=null)set('whole',{d:`M${X(R.whole_hand_months)-7} ${Y-15}l7 13l7 -13z`});else $('whole').removeAttribute('d');
+ const put=[];[...f].sort((a,b)=>a.age_months-b.age_months).forEach((b,i)=>{const x=X(b.age_months);let y=Y-28;
+  while(put.some(p=>Math.hypot(p[0]-x,p[1]-y)<2*r+4))y-=5;put.push([x,y]);
+  const c=el('circle',{cx:x,cy:y,r,class:tone(b)},$('pts'));c.dataset.k=b.key;c.onclick=()=>pick(b.key,true);el('title',{},c).textContent=`${b.name}: ${yr(b.age_months)}`;
+  if(first)move(c,[{opacity:0,transform:'translateY(-60px)'},{opacity:1,transform:'none'}],650,450+i*45)});
+ const high=Math.min(...put.map(p=>p[1]))-r-6;if(high<0)$('scale').setAttribute('viewBox',`0 ${high} ${W} ${170-high}`);
+ $('scale').style.height=170-Math.min(0,high)+'px';
+ if(first){move($('mean'),[{opacity:0,transform:'translateY(-50px)'},{opacity:1,transform:'none'}],700,1000);move($('band'),[{opacity:0},{opacity:1}],900,1100);move($('whole'),[{opacity:0},{opacity:1}],700,1300)}}
+addEventListener('resize',()=>{if(R?.age_months!=null){scale();mark()}});
+
+let sel;function mark(){for(const e of document.querySelectorAll('#rings g,#pts circle,#rows tr'))e.classList.toggle('on',e.dataset.k==sel)}
+// Clicking a bone dims the rest of the film; clicking it again brings the film back.
+function pick(k,byHand){const b=R.bones.find(x=>x.key==k),off=byHand&&sel==k&&$('shade').classList.contains('on');sel=k;mark();
+ $('shade').classList.toggle('on',!!(byHand&&b.found&&!off));
+ if(b.found){$('hole').setAttribute('cx',b.x);$('hole').setAttribute('cy',b.y);$('hole').style.cx=b.x+'px';$('hole').style.cy=b.y+'px'}
+ $('crop').src=b.crop;$('crop').alt=b.name+', close-up';if(byHand&&!off)move($('crop'),[{opacity:.2,transform:'scale(1.12)'},{opacity:1,transform:'none'}],450);
+ $('bname').textContent=b.name;$('where').textContent=WHERE[b.key];
+ $('btext').textContent=b.found?`Read alone, this bone suggests ${yr(b.age_months)}. It has ${(b.weight*100).toFixed(1)}% of the vote and moves the result by ${sg(b.effect_months)} months.`:'This bone was not found clearly, so it had no vote.'}
 </script></body></html>
