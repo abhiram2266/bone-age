@@ -85,3 +85,6 @@ Tests: `python -m pytest`
 X-rays are not included. They come from the RSNA Pediatric Bone Age Challenge (2017), which allows academic, educational
 and other non-commercial use with attribution: Halabi SS et al., *The RSNA Pediatric Bone Age Machine Learning
 Challenge*, Radiology 2019. `annotations/marking_guide.png` shows one film from that set.
+
+Extra training films for the boy-or-girl network: GRAZPEDWRI-DX, Nagy E et al., *A pediatric wrist trauma X-ray dataset
+(GRAZPEDWRI-DX) for machine learning*, Scientific Data 2022, CC BY 4.0.
