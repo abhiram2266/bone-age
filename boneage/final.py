@@ -2,6 +2,7 @@
 
     python -m boneage.final choose runs/v2s_640 runs/convnext_640 runs/b0_640 --perbone runs/perbone_v2s
     python -m boneage.final test
+    python -m boneage.final outside     (after "test": six-expert RSNA test and Digital Hand Atlas, each once)
 
 Rules, fixed before the last networks finished training:
 1. Every combination (plain average) of the networks and the per-bone model is scored on validation.
@@ -58,6 +59,10 @@ def load(runs, perbone, part, cache, crops, device):
             raise SystemExit(f"{r}: different split")
         if set(pd.read_csv(r / "train.csv", dtype={"id": str})["id"]) & set(df["id"]):
             raise SystemExit(f"{r}: scored images overlap its training images")
+    return score(df, runs, perbone, cache, crops, device)
+
+
+def score(df, runs, perbone, cache, crops, device):
     age = df["age"].to_numpy()
     err = {r.name: predict_whole(r, df, cache, device) - age for r in runs}
     s = torch.load(perbone / "best.pt", map_location="cpu", weights_only=True)
@@ -75,9 +80,42 @@ def groups(err, df):
     return t.to_dict("records")
 
 
+OUTSIDE = {"experts6": ("data/cache/official_test", "data/crops_experts6"), "atlas": ("data/cache/dha", "data/crops_atlas")}
+
+
+def outside(c, out, device):
+    """Hands from outside our split. Nothing is tuned on them: the choice was fixed before this step."""
+    runs, bone = [Path(r) for r in c["runs"]], Path(c["perbone"])
+    for name, (cache, crops) in OUTSIDE.items():
+        done = out / f"{name}_result.json"
+        if done.exists():
+            print(name, "was already scored; its result stands")
+            continue
+        df = pd.read_csv(f"data/external/{name}.csv", dtype={"id": str})
+        # Atlas ids come from another hospital's numbering, so only RSNA ids can be compared with the training list.
+        if name == "experts6" and any(set(pd.read_csv(r / "train.csv", dtype={"id": str})["id"]) & set(df["id"])
+                                      for r in [*runs, bone]):
+            raise SystemExit("six-expert test films were used for training")
+        _, err, p = score(df, runs, bone, cache, crops, device)
+        final, age = np.mean([err[n] for n in c["chosen"]], 0), df["age"].to_numpy()
+        res = {"when": time.strftime("%Y-%m-%d %H:%M"), "images": len(df), "chosen": c["chosen"],
+               "chosen_result": summary(final + age, df), "bias": float(final.mean()),
+               "median_error": float(np.median(np.abs(final))),
+               "each_model": {n: summary(e + age, df) for n, e in err.items()}, "groups_chosen": groups(final, df)}
+        if "reading1" in df:
+            r1, r2, guess = df["reading1"] * 12, df["reading2"] * 12, final + age
+            res["readers"] = {"reader1_vs_reader2": float((r1 - r2).abs().mean()),
+                              "model_vs_reader1": float((guess - r1).abs().mean()),
+                              "model_vs_reader2": float((guess - r2).abs().mean())}
+        done.write_text(json.dumps(res, indent=1, default=float))
+        pd.DataFrame({"id": df["id"], "age": age, "male": df["male"], "final": final + age,
+                      **{n: e + age for n, e in err.items()}}).to_csv(out / f"{name}_predictions.csv", index=False)
+        print(name, json.dumps(res, indent=1, default=lambda v: round(float(v), 3)))
+
+
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("step", choices=("choose", "test"))
+    a.add_argument("step", choices=("choose", "test", "outside"))
     a.add_argument("runs", type=Path, nargs="*")
     a.add_argument("--perbone", type=Path, default=Path("runs/perbone_v2s"))
     a.add_argument("--cache", type=Path, default=Path("data/cache/640"))
@@ -87,6 +125,10 @@ def main():
     a = a.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     choice, result = a.out / "choice.json", a.out / "test_result.json"
+    if a.step == "outside":
+        if not result.exists():
+            raise SystemExit("run the main test first")
+        return outside(json.loads(choice.read_text()), a.out, a.device)
     if result.exists():
         raise SystemExit("The final test was already run. Its result stands; the choice can no longer change.")
     if a.step == "choose":
