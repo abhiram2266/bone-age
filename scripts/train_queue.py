@@ -17,6 +17,7 @@ RUNS = {
     "v2s_plus": "boneage.train --backbone efficientnet_v2_s --batch 4 --accum 8 --epochs 40 --extra data/raw/official/val_raw.csv",
     "perbone_plus": "boneage.perbone --splits runs/v2s_640 --backbone efficientnet_v2_s --batch 4 --accum 8 --epochs 30 --extra data/raw/official/val_raw.csv",
     "b0_640": "boneage.train --backbone efficientnet_b0 --batch 8 --accum 4 --epochs 40",
+    "sex": "boneage.sex --backbone convnext_tiny --batch 4 --accum 8 --epochs 15 --extra data/raw/official/val_raw.csv",
 }
 MAX_TRIES = 6
 
@@ -28,7 +29,7 @@ def say(*a):
 def training_alive():
     r = subprocess.run(["powershell", "-NoProfile", "-Command",
                         "@(Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
-                        "Where-Object {$_.CommandLine -match '-m boneage.(train|perbone) '}).Count"],
+                        "Where-Object {$_.CommandLine -match '-m boneage.(train|perbone|sex) '}).Count"],
                        capture_output=True, text=True)
     return r.stdout.strip() != "0"  # any doubt counts as alive, so two runs never overlap
 
@@ -45,7 +46,7 @@ def main():
             say(name, "attempt", attempt)
             with open(out / "train.log", "a") as log:
                 module, *opts = args.split()
-                if module == "boneage.train":
+                if module in ("boneage.train", "boneage.sex"):
                     opts += ["--csv", "data/raw/rsna/boneage-training-dataset.csv"]
                 code = subprocess.run([sys.executable, "-m", module, *opts, "--workers", "2",
                                        "--out", str(out), "--resume"],

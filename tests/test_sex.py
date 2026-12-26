@@ -1,0 +1,45 @@
+import cv2
+import numpy as np
+import pytest
+import torch
+
+from boneage.sex import WeightTable, parser, report, train
+
+
+def skewed(n=6000):
+    """Ages where the share of boys swings, like the real data."""
+    r = np.random.default_rng(0)
+    age = r.uniform(24, 200, n)
+    return age, (r.random(n) < np.where(age > 144, 0.8, 0.35)).astype(int)
+
+
+def test_weights_balance_the_sexes_at_every_age():
+    age, male = skewed()
+    w = WeightTable(age, male)(age, male)
+    for y in range(3, 16):
+        m = age // 12 == y
+        assert w[m & (male == 1)].sum() == pytest.approx(w[m & (male == 0)].sum())
+
+
+def test_guessing_from_age_alone_scores_half():
+    age, male = skewed()
+    r = report(np.where(age > 144, 0.8, 0.35), male, age)
+    assert r["unweighted"] > 0.65 and r["accuracy"] == pytest.approx(0.5, abs=0.01)
+    assert report(np.where(male == 1, 0.9, 0.1), male, age)["accuracy"] == 1
+
+
+def test_learns_and_resumes(tmp_path):
+    cache, r = tmp_path / "cache", np.random.default_rng(0)
+    cache.mkdir()
+    rows = ["id,boneage,male"]
+    for i in range(80):
+        cv2.imwrite(str(cache / f"{i}.png"), np.clip(r.normal(200 if i % 2 else 40, 9, (64, 64)), 0, 255).astype(np.uint8))
+        rows.append(f"{i},{int(r.integers(100, 140))},{bool(i % 2)}")
+    (tmp_path / "l.csv").write_text("\n".join(rows))
+    args = ["--csv", str(tmp_path / "l.csv"), "--cache", str(cache), "--out", str(tmp_path / "run"), "--epochs", "6",
+            "--workers", "0", "--no-pretrained", "--accum", "1", "--ema", "0.5"]
+    train(parser().parse_args(args))
+    assert torch.load(tmp_path / "run/best.pt", weights_only=True)["val"]["accuracy"] == 1
+    with pytest.raises(SystemExit):
+        train(parser().parse_args(args))
+    train(parser().parse_args(args + ["--resume"]))
