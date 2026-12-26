@@ -14,8 +14,10 @@ import numpy as np
 import torch
 
 from .analyse import Analyser
+from .bones import GUIDE_ID
 
 PAGE = Path(__file__).with_name("app.html")
+EXAMPLE = Path("data/cache/640") / f"{GUIDE_ID}.png"  # start screen only; X-rays are not in the repo
 LIMIT = 40 << 20
 
 
@@ -34,6 +36,8 @@ def make_server(analyse, port):
         def do_GET(self):
             if self.path == "/":
                 return self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            if self.path == "/example.png" and EXAMPLE.exists():
+                return self.reply(200, EXAMPLE.read_bytes(), "image/png")
             self.reply(404, {"error": "Not found."})
 
         def refuse(self, code, text):

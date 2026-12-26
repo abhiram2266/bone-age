@@ -21,13 +21,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;ali
 #film img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #film svg{position:absolute;inset:0;width:100%;height:100%}
 #film.drop{box-shadow:inset 0 0 0 2px var(--silver)}
-#guide path{fill:none;stroke:#3d5a80;stroke-width:2;stroke-linecap:round}#guide circle{fill:var(--silver);filter:drop-shadow(0 0 7px #a9d0ff)}
+#guide circle{fill:none;stroke:var(--silver);stroke-width:3;filter:drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1.5px #000)}#example p{position:absolute;inset:14px 0 auto;text-align:center;margin:0;color:var(--dim);font-size:15px;text-shadow:0 0 4px #000,0 0 4px #000}
 #sweep{position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 0,#b9dcff66 49%,#fff 50%,transparent 50.4%);transform:translateY(-50%)}
 .busy #sweep{animation:sweep 1.7s ease-in-out infinite alternate}@keyframes sweep{to{transform:translateY(50%)}}
 #marks g{cursor:pointer}#marks .halo{fill:transparent;stroke:#000;stroke-width:6;opacity:.55}#marks .ring{fill:none;stroke-width:3;transition:stroke-width .25s}#marks .on .ring{stroke-width:6}
 #shade{fill:#000;opacity:0;transition:opacity .35s;pointer-events:none}#shade.on{opacity:.62}#hole{transition:cx .5s var(--out),cy .5s var(--out)}
 .old{color:var(--old)}.young{color:var(--young)}.even{color:var(--silver)}#marks .ring,#pts circle{stroke:currentColor}
-#intro{align-self:center}#intro h2,#age{font-size:clamp(40px,5vw,72px);font-weight:600;font-stretch:85%;line-height:1.02;margin:0 0 20px;text-wrap:balance}
+#intro{align-self:center}#age{font-size:clamp(40px,5vw,72px)}#intro h2{font-size:clamp(32px,3.4vw,50px)}#intro h2,#age{font-weight:600;font-stretch:85%;line-height:1.05;margin:0 0 20px;text-wrap:balance}
 #intro p{max-width:46ch;color:var(--dim);margin:0 0 14px}#intro p.say{color:var(--silver);font-size:20px}
 #sum{max-width:58ch;margin:0 0 8px}.dim{color:var(--dim)}
 .warn{border:1px solid var(--old);color:var(--old);border-radius:6px;padding:10px 14px;margin:12px 0;max-width:62ch}
@@ -51,11 +51,11 @@ footer{color:var(--dim);font-size:15px;}footer.wrap{padding-top:36px;padding-bot
 <button id="go" disabled>Analyse</button></header>
 <main class="wrap">
 <div id="film"><img id="img" alt="Hand X-ray" hidden>
-<svg id="guide" viewBox="100 80 450 540" aria-hidden="true"></svg>
+<div id="example" hidden><img id="sample" alt="Example hand X-ray with the 13 bones the app reads circled"><svg id="guide" viewBox="0 0 640 640" aria-hidden="true"></svg><p>Example X-ray</p></div>
 <svg id="marks" viewBox="0 0 640 640" aria-hidden="true"><mask id="m"><rect width="640" height="640" fill="#fff"/><circle id="hole" r="62" cx="320" cy="320"/></mask><rect id="shade" width="640" height="640" mask="url(#m)"/><g id="rings"></g></svg>
 <div id="sweep" hidden></div></div>
-<section id="intro"><h2 id="head">Thirteen bones, one age</h2><p class="say" id="say" role="status">Drop in a front-on X-ray of one hand and wrist, choose girl or boy, then press Analyse.</p>
-<p id="more">Each lit point is a bone the app reads. Every bone gives its own age, and the result is their weighted average, so you can see what each one added.</p><p id="local">The X-ray stays on this computer.</p></section>
+<section id="intro"><h2 id="head">Bone age from a hand X-ray</h2><p class="say" id="say" role="status">Drop in a front-on X-ray of one hand and wrist, choose girl or boy, then press Analyse.</p>
+<p id="more">The circles in the example mark the 13 bones the app reads. Every bone gives its own age, and the result is their weighted average, so you can see what each one added.</p><p id="local">The X-ray stays on this computer.</p></section>
 <section id="res" hidden><h2 id="age" tabindex="-1"></h2><p id="sum"></p><div id="warns"></div>
 <div id="parts"><svg id="scale" role="img" aria-label="Age suggested by each bone, with the result and its 90% range"><rect id="band"/><g id="axis"></g><path id="whole"/><line id="mean"/><g id="pts"></g></svg>
 <div id="key"></div>
@@ -66,11 +66,10 @@ footer{color:var(--dim);font-size:15px;}footer.wrap{padding-top:36px;padding-bot
 <footer class="wrap">Research prototype, not a diagnostic device. Bone age is not the same as a child's real age and must not be used to prove it.</footer>
 <script>
 const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,OUT='cubic-bezier(.16,1,.3,1)';
-// The hand on the start screen: the same 13 places, marked on a real example film.
+// The 13 places marked on the example film (the same points as in bones.py).
 const GUIDE={radius:[309,573],ulna:[250,579],mc1:[374,487],mc3:[305,343],mc5:[224.5,371],pp1:[442,408],pp3:[309.5,302.5],pp5:[211,343],mp3:[311.5,194],mp5:[171.5,275],dp1:[488.5,354],dp3:[306.5,126],dp5:[151.5,237]};
 // Same descriptions as bones.py.
 const WHERE={"radius": "Growth plate at the wrist end of the radius (forearm bone on the thumb side)", "ulna": "Growth plate at the wrist end of the ulna (forearm bone on the little finger side)", "mc1": "Thumb: base of the metacarpal, near the wrist", "mc3": "Middle finger: head of the metacarpal, at the knuckle", "mc5": "Little finger: head of the metacarpal, at the knuckle", "pp1": "Thumb: base of the first finger bone, just past the knuckle", "pp3": "Middle finger: base of the first finger bone, just past the knuckle", "pp5": "Little finger: base of the first finger bone, just past the knuckle", "mp3": "Middle finger: base of the middle bone", "mp5": "Little finger: base of the middle bone", "dp1": "Thumb: base of the fingertip bone", "dp3": "Middle finger: base of the fingertip bone", "dp5": "Little finger: base of the fingertip bone"};
-const RAYS=[['radius','mc1','pp1','dp1'],['radius','mc3','pp3','mp3','dp3'],['ulna','mc5','pp5','mp5','dp5'],['radius','ulna']];
 let R,file,url,busy=false;
 const el=(n,a={},p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);p?.append(e);return e};
 const move=(e,frames,duration,delay=0)=>calm||e.animate(frames,{duration,delay,easing:OUT,fill:'backwards'});
@@ -78,13 +77,15 @@ const yr=m=>{m=Math.round(m);return`${Math.floor(m/12)} y ${m%12} m`},sg=v=>(v<-
 const tone=b=>b.effect_months>.05?'old':b.effect_months<-.05?'young':'even',sex=()=>document.querySelector('[name=s]:checked')?.value;
 const ready=()=>{$('go').disabled=busy||!(file&&sex());$('file').disabled=$('sex').disabled=busy};
 
-for(const r of RAYS){const p=el('path',{d:'M'+r.map(k=>GUIDE[k]).join('L')},$('guide')),n=p.getTotalLength();move(p,[{strokeDasharray:n,strokeDashoffset:n},{strokeDasharray:n,strokeDashoffset:0}],1500,150)}
-Object.values(GUIDE).forEach(([x,y])=>{const c=el('circle',{cx:x,cy:y,r:6},$('guide'));move(c,[{opacity:0,r:'18px'},{opacity:1,r:'6px'}],700,250+(600-y)*1.6)});
+$('sample').onload=()=>{if(file)return;$('example').hidden=false;
+ move($('sample'),[{filter:'brightness(0)'},{filter:'brightness(1)'}],1200);
+ Object.entries(GUIDE).forEach(([,[x,y]])=>{const c=el('circle',{cx:x,cy:y,r:18},$('guide'));move(c,[{opacity:0,r:'44px'},{opacity:1,r:'18px'}],700,500+(600-y)*1.6)})};
+$('sample').src='/example.png';
 
 function note(title,text,first){$('res').hidden=true;$('intro').hidden=false;$('head').textContent=title;$('say').textContent=text;$('more').hidden=$('local').hidden=!first}
 // A new film or a different sex makes the old result wrong, so it is cleared at once.
 function reset(){R=null;$('rings').replaceChildren();$('shade').classList.remove('on');
- if(!file)return;$('guide').style.display='none';$('img').src=url;$('img').hidden=false;
+ if(!file)return;$('example').hidden=true;$('img').src=url;$('img').hidden=false;
  note('Ready when you are',sex()?'Press Analyse to read this X-ray.':"Choose girl or boy. Bones mature at different ages, so the result depends on it.")}
 function take(f){if(!f||busy)return;file=f;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);$('name').textContent=f.name;reset();ready()}
 $('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
