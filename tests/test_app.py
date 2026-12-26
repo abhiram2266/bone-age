@@ -73,3 +73,21 @@ def test_server(analyser):
     assert post(good, sex="x")[0] == 404 and post(good, kind="text/plain")[0] == 404
     assert post(bytes(41 << 20))[0] == 413
     s.shutdown()
+
+
+def test_heat_map_covers_only_found_bones_and_leaves_the_result_alone(analyser, monkeypatch):
+    conf = np.full(13, .99)
+    conf[KEYS.index("dp1")] = .3  # thumb tip, far from the other bones
+    monkeypatch.setattr(A, "predict", fake_points(conf))
+    monkeypatch.setattr(A, "predict_any_rotation", lambda m, i: (np.array([GUIDE_POINTS[k] for k in KEYS]), conf))
+    shown = {}
+    real = A.pictures
+    monkeypatch.setattr(A, "pictures", lambda *a: shown.setdefault("p", real(*a)))
+    r = analyser(film(), True)
+    alpha = shown["p"][0][..., 3]
+    x, y = (int(v) for v in GUIDE_POINTS["dp1"])
+    assert alpha.shape == (640, 640) and alpha.max() > 0
+    assert alpha[y - 5:y + 6, x + 25:x + 36].max() == 0 and alpha[:40, :40].max() == 0
+    assert r["bones"][KEYS.index("dp1")]["heat"] is None and r["heat"].startswith("data:image/png")
+    monkeypatch.setattr(A, "heat", lambda *a: np.zeros((13, 10, 10), np.float32))
+    assert analyser(film(), True)["age_months"] == r["age_months"]

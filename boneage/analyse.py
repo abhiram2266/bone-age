@@ -9,6 +9,7 @@ import torch
 
 from .bones import BONES, KEYS
 from .crops import cut
+from .heat import heat, pictures
 from .landmarks import LandmarkNet, predict, predict_any_rotation
 from .model import WholeHandNet
 from .perbone import N, PerBoneNet
@@ -72,6 +73,8 @@ class Analyser:
         final, ages, weights, spread = (v[0].cpu().numpy() for v in self.bones(
             x[None].to(self.device), sex, torch.from_numpy(found)[None].to(self.device)))
         final = float(final)
+        film_heat, bone_heat = pictures(heat(self.bones, x.to(self.device), sex), xy, found)
+        out["heat"] = _png(film_heat)
         out["age_months"] = final
         for n, k in enumerate(KEYS):
             f = bool(found[n])
@@ -80,6 +83,7 @@ class Analyser:
                 "age_months": float(ages[n]) if f else None, "weight": float(weights[n]) if f else 0.0,
                 # exact share of the result: these add up to zero over all bones
                 "effect_months": float(weights[n] * (ages[n] - final)) if f else 0.0,
+                "heat": _png(bone_heat[n]) if f else None,
                 "crop": _png(cv2.normalize(crops[n], None, 0, 255, cv2.NORM_MINMAX))})
         if self.checks:
             w = weights
