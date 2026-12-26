@@ -19,6 +19,7 @@ from torchvision import models
 from torchvision.transforms import v2
 
 from .bones import KEYS
+from .cooling import Cooler
 from .data import load_official_val
 from .model import AGE_MEAN, AGE_STD, BACKBONES
 from .preprocess import read_grey
@@ -173,6 +174,7 @@ def train(a):
         for obj, k in ((model, "model"), (ema, "ema"), (opt, "opt"), (sched, "sched"), (scaler, "scaler")):
             obj.load_state_dict(s[k])
         start, best = s["epoch"] + 1, s["best"]
+    cooler = Cooler()
     for epoch in range(start, a.epochs):
         model.train()
         total, t0 = 0.0, time.time()
@@ -195,10 +197,12 @@ def train(a):
                 opt.zero_grad(set_to_none=True)
                 sched.step()
             total += (final.detach() - age).abs().mean().item()
+            cooler()
             if (i + 1) % 250 == 0:
                 print(f"epoch {epoch} batch {i + 1}/{len(tr)} train MAE {total / (i + 1):.1f} "
                       f"({(i + 1) * a.batch / (time.time() - t0):.0f} hands/s)", flush=True)
         m = {"epoch": epoch, "train_mae": total / len(tr), **scores(predict(ema, va, device))}
+        print(cooler.report(), flush=True)
         print(json.dumps({k: round(v, 2) if isinstance(v, float) else v for k, v in m.items()}), flush=True)
         with open(a.out / "log.jsonl", "a") as f:
             f.write(json.dumps(m) + "\n")

@@ -12,6 +12,7 @@ import torch
 from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
 from torch.utils.data import DataLoader
 
+from .cooling import Cooler
 from .data import HandDataset, load_labels, load_official_val, split
 from .model import AGE_STD, BACKBONES, WholeHandNet
 
@@ -75,6 +76,7 @@ def train(a):
             obj.load_state_dict(s[k])
         start, best = s["epoch"] + 1, s["best"]
 
+    cooler = Cooler()
     for epoch in range(start, a.epochs):
         model.train()
         total, t0 = 0.0, time.time()
@@ -94,10 +96,12 @@ def train(a):
                 opt.zero_grad(set_to_none=True)
                 sched.step()
             total += loss.item()
+            cooler()
             if (i + 1) % 250 == 0:
                 print(f"epoch {epoch} batch {i + 1}/{len(tr)} train MAE {total / (i + 1):.1f} "
                       f"({(i + 1) * a.batch / (time.time() - t0):.0f} img/s)", flush=True)
         m = {"epoch": epoch, "train_mae": total / len(tr), **evaluate(ema, va, device)}
+        print(cooler.report(), flush=True)
         print(json.dumps({k: round(v, 2) for k, v in m.items()}), flush=True)
         with open(a.out / "log.jsonl", "a") as f:
             f.write(json.dumps(m) + "\n")
