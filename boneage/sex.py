@@ -57,6 +57,22 @@ class WeightTable:
         return self.w[self._year(age), np.asarray(male).astype(int)]
 
 
+def fair_weights(df):
+    """One weight per film. Each source is balanced alone, because the share of boys differs between sources."""
+    w = pd.Series(1.0, index=df.index)
+    for _, d in df.groupby(df["source"]):
+        w[d.index] = WeightTable(d["age"], d["male"])(d["age"], d["male"])
+    return w
+
+
+class SexDataset(HandDataset):
+    """Training films: gives each film's weight in place of its age."""
+
+    def __getitem__(self, i):
+        x, male, _ = super().__getitem__(i)
+        return x, male, torch.tensor(float(self.df["weight"].iloc[i]))
+
+
 def report(p, male, age):
     """p: chance of male. Accuracy is the mean of the boys' and girls' accuracy, so guessing gives 0.5."""
     p, male, age = (np.asarray(v, float) for v in (p, male, age))
@@ -106,11 +122,15 @@ def train(a):
         if set(more["id"]) & set(pd.concat(parts)["id"]):
             raise SystemExit("extra films share ids with the main set")
         parts = (pd.concat([parts[0], more], ignore_index=True), *parts[1:])
+    parts[0]["source"] = "hands"
+    if a.wrists:
+        more = pd.read_csv(a.wrists, dtype={"id": str}).drop(columns="patient").assign(source="wrists")
+        parts = (pd.concat([parts[0], more], ignore_index=True), *parts[1:])
+    parts[0]["weight"] = fair_weights(parts[0])
     for name, d in zip(("train", "val", "test"), parts):
         d.to_csv(a.out / f"{name}.csv", index=False)
-    weight = WeightTable(parts[0]["age"], parts[0]["male"])
     kw = dict(batch_size=a.batch, num_workers=a.workers, pin_memory=device == "cuda", persistent_workers=a.workers > 0)
-    tr = DataLoader(HandDataset(parts[0], a.cache, True), shuffle=True, drop_last=len(parts[0]) > a.batch, **kw)
+    tr = DataLoader(SexDataset(parts[0], a.cache, True), shuffle=True, drop_last=len(parts[0]) > a.batch, **kw)
     va = DataLoader(HandDataset(parts[1], a.cache), **kw)
     model = SexNet(not a.no_pretrained, a.backbone).to(device)
     ema = AveragedModel(model, multi_avg_fn=get_ema_multi_avg_fn(a.ema), use_buffers=True)
@@ -130,11 +150,10 @@ def train(a):
     for epoch in range(start, a.epochs):
         model.train()
         total, t0 = 0.0, time.time()
-        for i, (x, male, age) in enumerate(tr):
-            w = torch.from_numpy(weight(age.numpy(), male[:, 0].numpy())).float().to(device)
+        for i, (x, male, w) in enumerate(tr):
             with torch.autocast(device, enabled=device == "cuda"):
                 z = model(x.to(device))
-            loss = (F.binary_cross_entropy_with_logits(z.float(), male[:, 0].to(device), reduction="none") * w).mean()
+            loss = (F.binary_cross_entropy_with_logits(z.float(), male[:, 0].to(device), reduction="none") * w.to(device)).mean()
             group = min(a.accum, len(tr) - i // a.accum * a.accum)
             scaler.scale(loss / group).backward()
             if (i + 1) % a.accum == 0 or i + 1 == len(tr):
@@ -176,6 +195,7 @@ def parser():
     p.add_argument("--out", type=Path, default=Path("runs/sex"))
     p.add_argument("--extra", type=Path, help="label file of RSNA's official validation set, added to training only")
     p.add_argument("--extra-cache", type=Path, default=Path("data/cache/official_val"))
+    p.add_argument("--wrists", type=Path, help="label file of extra wrist films (scripts/prepare_graz.py), training only")
     p.add_argument("--backbone", choices=sorted(BACKBONES), default="convnext_tiny")
     p.add_argument("--epochs", type=int, default=15)
     p.add_argument("--ema", type=float, default=0.998)

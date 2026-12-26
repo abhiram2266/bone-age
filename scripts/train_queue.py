@@ -18,6 +18,7 @@ RUNS = {
     "perbone_plus": "boneage.perbone --splits runs/v2s_640 --backbone efficientnet_v2_s --batch 4 --accum 8 --epochs 30 --extra data/raw/official/val_raw.csv",
     "b0_640": "boneage.train --backbone efficientnet_b0 --batch 8 --accum 4 --epochs 40",
     "sex": "boneage.sex --backbone convnext_tiny --batch 4 --accum 8 --epochs 15 --extra data/raw/official/val_raw.csv",
+    "sex_wrists": "boneage.sex --backbone convnext_tiny --batch 4 --accum 8 --epochs 15 --extra data/raw/official/val_raw.csv --wrists data/external/graz.csv",
 }
 MAX_TRIES = 6
 
