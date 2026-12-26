@@ -19,14 +19,14 @@ class Fake:
 
 
 def test_rests_until_cool():
-    f = Fake(85)
+    f = Fake(85)  # 85, 82, 79, 76
     c = f.cooler()
     c()
-    assert f.temp <= 68 and c.breaks == 1 and c.rested == 30
+    assert f.temp == 76 and c.breaks == 1 and c.rested == 15
 
 
 def test_no_break_when_fine_or_unreadable():
-    for t in (79, None):
+    for t in (83, None):
         f = Fake(t)
         c = f.cooler()
         c()
@@ -34,7 +34,7 @@ def test_no_break_when_fine_or_unreadable():
 
 
 def test_never_waits_forever():
-    f = Fake(85)
+    f = Fake(85)  # 85, 82, 79, 76
     f.sleep = lambda s: setattr(f, "now", f.now + s)
     c = f.cooler(longest=60)
     c()

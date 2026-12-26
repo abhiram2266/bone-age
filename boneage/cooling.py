@@ -13,7 +13,7 @@ def gpu_temp():
 
 
 class Cooler:
-    def __init__(self, hot=80, cool=68, every=15.0, longest=600.0, read=gpu_temp, sleep=time.sleep, clock=time.time):
+    def __init__(self, hot=84, cool=76, every=15.0, longest=600.0, read=gpu_temp, sleep=time.sleep, clock=time.time):
         self.hot, self.cool, self.every, self.longest = hot, cool, every, longest
         self.read, self.sleep, self.clock = read, sleep, clock
         self.last, self.rested, self.breaks = clock(), 0.0, 0
