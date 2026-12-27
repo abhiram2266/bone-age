@@ -1,6 +1,28 @@
-"""Cooling breaks: training waits whenever the GPU gets hot. Results are not affected, only the time taken."""
+"""Cooling breaks: training waits whenever the GPU gets hot. Results are not affected, only the time taken.
+Importing this also keeps Windows from slowing the training down."""
+import ctypes
 import subprocess
+import sys
 import time
+
+
+class PowerThrottling(ctypes.Structure):
+    _fields_ = [("version", ctypes.c_ulong), ("control", ctypes.c_ulong), ("state", ctypes.c_ulong)]
+
+
+def full_speed():
+    """Opts this process out of Windows' power saving for hidden programs. It put training on slow 1.6 GHz
+    cores and left the GPU 26% busy instead of 94%. Returns whether it worked."""
+    if sys.platform != "win32":
+        return False
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.GetCurrentProcess.restype = ctypes.c_void_p
+    k.SetProcessInformation.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong]
+    s = PowerThrottling(1, 1, 0)  # version 1; control execution speed; throttling off
+    return bool(k.SetProcessInformation(k.GetCurrentProcess(), 4, ctypes.byref(s), ctypes.sizeof(s)))
+
+
+full_speed()  # at import, so the picture-loading helper processes get it too
 
 
 def gpu_temp():

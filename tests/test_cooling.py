@@ -1,4 +1,6 @@
-from boneage.cooling import Cooler
+import sys
+
+from boneage.cooling import Cooler, full_speed
 
 
 class Fake:
@@ -39,3 +41,7 @@ def test_never_waits_forever():
     c = f.cooler(longest=60)
     c()
     assert c.rested == 60
+
+
+def test_full_speed_is_accepted_by_windows():
+    assert full_speed() == (sys.platform == "win32")
