@@ -76,8 +76,10 @@ Bones learn from the hand's overall bone age, because the dataset has no per-bon
 Open http://127.0.0.1:8770. It needs a trained per-bone model.
 
 The heat map shows which part of each bone picture the model relied on. Compare spots within one bone, not between bones.
-Check, on 12 validation hands (`python -m boneage.heat runs/perbone_v2s`): hiding the hottest fifth of each picture moved
-that bone's age by 40.8 months on average, the central fifth 22.4, a random fifth 5.5 and the coldest fifth 0.7.
+Check, on 50 validation hands (`hiding_test` in `boneage/heat.py`): hiding the hottest fifth of each picture moved
+that bone's age by 38.0 months on average, the central fifth 23.4, a random fifth 5.2 and the coldest fifth 0.8.
+A second per-bone model trained with 1,425 more films scored 5.78 against 5.81 (difference -0.03, 95% interval -0.11 to
+0.04), and its heat maps were less faithful (28.3 against 22.8 for the centre), so the app keeps the first one.
 
 Tests: `python -m pytest`
 
