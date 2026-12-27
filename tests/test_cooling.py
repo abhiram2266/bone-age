@@ -21,10 +21,10 @@ class Fake:
 
 
 def test_rests_until_cool():
-    f = Fake(85)  # 85, 82, 79, 76
+    f = Fake(85)  # 85, 82, 79
     c = f.cooler()
     c()
-    assert f.temp == 76 and c.breaks == 1 and c.rested == 15
+    assert f.temp == 79 and c.breaks == 1 and c.rested == 10
 
 
 def test_no_break_when_fine_or_unreadable():
@@ -36,7 +36,7 @@ def test_no_break_when_fine_or_unreadable():
 
 
 def test_never_waits_forever():
-    f = Fake(85)  # 85, 82, 79, 76
+    f = Fake(85)  # 85, 82, 79
     f.sleep = lambda s: setattr(f, "now", f.now + s)
     c = f.cooler(longest=60)
     c()
