@@ -3,18 +3,26 @@
 Estimates bone age from a hand X-ray and shows which bones drove the result.
 **Research prototype. Not a diagnostic device.**
 
-## Results so far
-Measured on 1,261 validation X-rays that were not used for training. The best version of each model was picked on
-these same X-rays, so the numbers may be slightly flattering. The 1,262 test X-rays have not been scored yet.
+## Results
+Each test was scored once, after the choice of model was fixed and committed (`runs/final/`). The chosen model is the plain
+average of two whole-hand networks (ConvNeXt-Tiny and EfficientNetV2-S). Average error in months:
 
-| Model | Average error (months) | Girls | Boys | Within 12 months |
-|---|---|---|---|---|
-| Whole hand (EfficientNetV2-S) | 5.62 | 5.91 | 5.37 | 89.7% |
-| Per bone, used in the app | 5.81 | 6.23 | 5.46 | 88.7% |
+| X-rays | Hands | Chosen model (95% interval) | Within 12 months | Worst | Per-bone model |
+|---|---|---|---|---|---|
+| RSNA 2017 test, six experts' ages | 200 | **4.27** (3.82-4.77) | 95.5% | 22 | 4.17 |
+| Digital Hand Atlas, two readers | 1,117 | **5.48** (5.18-5.79) | 90.4% | 58 | 7.39 |
+| Our held-out RSNA test | 1,262 | **6.21** (5.90-6.52) | 86.9% | 40 | 6.26 |
+| Validation, used to pick the models | 1,261 | 5.50 | 90.6% | 41 | 5.81 |
 
+- The held-out test came out 0.71 worse than validation. Repeating 141 films gave identical answers, no test film was used
+  in training, and age and sex mix do not explain it (6.22 after adjusting). Picking each network's best pass on validation
+  explains about 0.08: one network's last pass, which was not picked, still shows a gap of 0.63. Every model does worse on
+  these hands; why is not known.
+- Girls are harder than boys on all three tests. 15 of the 1,262 held-out hands are more than 24 months off.
+- The per-bone model, which gives the explanations, carries over less well to the atlas X-rays.
 - The bones' ages times their weights add up exactly to the result.
 - Bone weights matter only modestly: every bone gets about 7-8% on average, and equal weights are just 0.025 months worse.
-- The app's 90% range covered 90.1% of hands not used to set it.
+- The app's 90% range covered 90.1% of validation hands not used to set it, but 87.6% of the held-out test.
 - Known weak spots: girls over 16 (about 18 months too young, only 6 cases), and 13 hands more than 24 months off.
 - The first per-bone run failed: batch normalisation let bones see each other during training. Fixed, with a test.
 
