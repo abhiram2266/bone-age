@@ -12,4 +12,5 @@ runs/**/*
 !runs/**/explanations.json
 !runs/**/choice.json
 !runs/**/test_result.json
+!runs/**/marker_check.json
 !runs/queue.log
