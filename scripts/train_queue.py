@@ -19,6 +19,8 @@ RUNS = {
     "b0_640": "boneage.train --backbone efficientnet_b0 --batch 8 --accum 4 --epochs 40",
     "sex": "boneage.sex --backbone convnext_tiny --batch 4 --accum 8 --epochs 15 --extra data/raw/official/val_raw.csv",
     "sex_wrists": "boneage.sex --backbone convnext_tiny --batch 4 --accum 8 --epochs 15 --extra data/raw/official/val_raw.csv --wrists data/external/graz.csv",
+    # A second design for the boy-or-girl model, to average with the first.
+    "sex_v2s": "boneage.sex --backbone efficientnet_v2_s --batch 4 --accum 8 --epochs 15 --extra data/raw/official/val_raw.csv",
 }
 MAX_TRIES = 6
 

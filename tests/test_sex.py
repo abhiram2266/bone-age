@@ -53,3 +53,11 @@ def test_learns_and_resumes(tmp_path):
     with pytest.raises(SystemExit):
         train(parser().parse_args(args))
     train(parser().parse_args(args + ["--resume"]))
+
+
+def test_outline_keeps_the_hand_and_drops_the_corners():
+    from boneage.bones import GUIDE_POINTS
+    from boneage.check_sex import outline
+    m = outline(GUIDE_POINTS)
+    assert all(m[int(y), int(x)] for x, y in GUIDE_POINTS.values())
+    assert not (m[5, 5] or m[5, -5] or m[-5, -5]) and 0.2 < m.mean() < 0.8
