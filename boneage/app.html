@@ -30,10 +30,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;ali
 .old{color:var(--old)}.young{color:var(--young)}.even{color:var(--silver)}#pts circle{stroke:currentColor}
 #intro{align-self:center}#age{font-size:clamp(40px,5vw,72px)}#intro h2{font-size:clamp(32px,3.4vw,50px)}#intro h2,#age{font-weight:600;font-stretch:85%;line-height:1.05;margin:0 0 20px;text-wrap:balance}
 #intro p{max-width:46ch;color:var(--dim);margin:0 0 14px}#intro p.say{color:var(--silver);font-size:20px}
+#age span{display:block}#age.two{font-size:clamp(28px,3.2vw,46px)}#age small{font-size:.5em;font-weight:400;color:var(--dim);margin-left:.5em}#sexline{max-width:58ch;margin:0 0 14px;font-size:20px}
 #sum{max-width:58ch;margin:0 0 8px}.dim{color:var(--dim)}
 .warn{border:1px solid var(--old);color:var(--old);border-radius:6px;padding:10px 14px;margin:12px 0;max-width:62ch}
 #scale{display:block;width:100%;height:170px;margin-top:18px;overflow:visible}#scale text{fill:var(--dim);font-size:14px;text-anchor:middle}
-#band{fill:#17304f}#axis line{stroke:#5a7391}#mean{stroke:#fff;stroke-width:3}#whole{fill:none;stroke:var(--dim);stroke-width:2}
+#band{fill:#17304f}#axis line{stroke:#5a7391}#mean{stroke:#fff;stroke-width:3}#whole{fill:#fff;stroke:#000;stroke-width:1}
 #pts circle{fill:#000;stroke-width:3;cursor:pointer;transition:fill .2s}#pts circle.on{fill:currentColor}
 #key{display:flex;flex-wrap:wrap;gap:4px 24px;color:var(--dim);font-size:15px;margin:6px 0 26px}#key svg{width:18px;height:14px;vertical-align:-1px;margin-right:7px}
 #detail{display:flex;gap:22px;align-items:center;background:var(--base);border-radius:6px;margin-bottom:22px;overflow:hidden}
@@ -48,7 +49,7 @@ footer{color:var(--dim);font-size:15px;}footer.wrap{padding-top:36px;padding-bot
 </style></head><body>
 <header class="wrap"><h1>Bone age</h1>
 <label class="file"><span id="name">Choose an X-ray</span><input id="file" type="file" accept="image/png,image/jpeg"></label>
-<fieldset class="sex" id="sex" aria-label="Child's sex"><label><input type="radio" name="s" value="female"><span>Girl</span></label><label><input type="radio" name="s" value="male"><span>Boy</span></label></fieldset>
+<fieldset class="sex" id="sex" aria-label="Child's sex"><label><input type="radio" name="s" value="auto" checked><span>Tell from X-ray</span></label><label><input type="radio" name="s" value="female"><span>Girl</span></label><label><input type="radio" name="s" value="male"><span>Boy</span></label></fieldset>
 <button id="go" disabled>Analyse</button></header>
 <main class="wrap">
 <div id="left"><div id="film"><img id="img" alt="Hand X-ray" hidden><img id="heat" class="heat" alt="" hidden>
@@ -56,14 +57,14 @@ footer{color:var(--dim);font-size:15px;}footer.wrap{padding-top:36px;padding-bot
 <svg id="marks" viewBox="0 0 640 640" aria-hidden="true"><mask id="m"><rect width="640" height="640" fill="#fff"/><circle id="hole" r="62" cx="320" cy="320"/></mask><rect id="shade" width="640" height="640" mask="url(#m)"/><g id="rings"></g></svg>
 <div id="sweep" hidden></div></div>
 <div id="heatkey" hidden><span>Mattered less</span><i></i><span>Mattered more</span><button id="toggle" aria-pressed="true">Hide heat map</button></div></div>
-<section id="intro"><h2 id="head">Bone age from a hand X-ray</h2><p class="say" id="say" role="status">Drop in a front-on X-ray of one hand and wrist, choose girl or boy, then press Analyse.</p>
-<p id="more">The glow shows where the model looked on the 13 bones it reads. Every bone gives its own age, and the result is their weighted average, so you can see what each one added.</p><p id="local">The X-ray stays on this computer.</p></section>
-<section id="res" hidden><h2 id="age" tabindex="-1"></h2><p id="sum"></p><div id="warns"></div>
-<div id="parts"><svg id="scale" role="img" aria-label="Age suggested by each bone, with the result and its 90% range"><rect id="band"/><g id="axis"></g><path id="whole"/><line id="mean"/><g id="pts"></g></svg>
+<section id="intro"><h2 id="head">Bone age from a hand X-ray</h2><p class="say" id="say" role="status">Drop in a front-on X-ray of one hand and wrist, then press Analyse.</p>
+<p id="more">The model tells girl from boy by itself, but the result is more accurate if you choose it. It then reads the whole hand for the main result, and 13 bones one by one to show what each of them suggests.</p><p id="local">The X-ray stays on this computer.</p></section>
+<section id="res" hidden><h2 id="age" tabindex="-1"></h2><p id="sexline"></p><p id="sum"></p><div id="warns"></div>
+<div id="parts"><svg id="scale" role="img" aria-label="Age suggested by each bone, with their weighted average, its 90% range and the main result"><rect id="band"/><g id="axis"></g><path id="whole"/><line id="mean"/><g id="pts"></g></svg>
 <div id="key"></div>
 <div id="detail"><div id="closeup"><img id="crop" alt=""><img id="cropheat" alt=""></div><div aria-live="polite"><b id="bname"></b><p id="where" class="dim"></p><p id="btext"></p></div></div>
 <table><thead><tr><th>Bone</th><th>Age from this bone</th><th>Share of vote</th><th>Effect in months</th><th class="bar"></th></tr></thead><tbody id="rows"></tbody></table>
-<p class="dim">The heat map shows which part of each bone the model relied on. Compare spots within one bone, not between bones.</p><p class="dim">Effect is the bone's share of the vote times how far its age is from the result. <span class="old">Orange</span> bones look older than the result and <span class="young">blue</span> bones look younger.</p></div></section>
+<p class="dim">The heat map shows which part of each bone the model relied on. Compare spots within one bone, not between bones.</p><p class="dim">Effect is the bone's share of the vote times how far its age is from the bones' weighted average. <span class="old">Orange</span> bones look older than that average and <span class="young">blue</span> bones look younger.</p></div></section>
 </main>
 <footer class="wrap">Research prototype, not a diagnostic device. Bone age is not the same as a child's real age and must not be used to prove it.</footer>
 <script>
@@ -88,7 +89,7 @@ function note(title,text,first){$('res').hidden=true;$('intro').hidden=false;$('
 // A new film or a different sex makes the old result wrong, so it is cleared at once.
 function reset(){R=null;$('heat').hidden=$('heatkey').hidden=true;$('rings').replaceChildren();$('shade').classList.remove('on');
  if(!file)return;$('example').hidden=true;$('img').src=url;$('img').hidden=false;
- note('Ready when you are',sex()?'Press Analyse to read this X-ray.':"Choose girl or boy. Bones mature at different ages, so the result depends on it.")}
+ note('Ready when you are',sex()=='auto'?'Press Analyse. If you know whether this is a girl or a boy, choose it first: the result is more accurate.':'Press Analyse to read this X-ray.')}
 function take(f){if(!f||busy)return;file=f;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);$('name').textContent=f.name;reset();ready()}
 $('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
 $('sex').onchange=()=>{reset();ready()};
@@ -107,8 +108,12 @@ function render(){
  move($('img'),[{filter:'brightness(2.6) contrast(.35) blur(7px)'},{filter:'none'}],1100);
  const ok=R.age_months!=null;$('parts').hidden=!ok;
  $('warns').replaceChildren(...R.warnings.map(w=>{const p=document.createElement('p');p.className='warn';p.textContent=w;return p}));
- $('age').textContent=ok?yr(R.age_months).replace(' y',' years').replace(' m',' months'):'No result';
- $('sum').textContent=ok?R.summary.replace(/^.*?\. /,''):'';
+ const long=m=>yr(m).replace(' y',' years').replace(' m',' months').replace(/\b1 (year|month)s/g,'1 $1'),S=R.sex,who=m=>m?'boy':'girl',two=ok&&S.from_xray&&!S.sure&&S.other_months!=null;
+ $('age').classList.toggle('two',two);$('age').textContent=ok?long(R.main_months):'No result';
+ if(two)$('age').replaceChildren(...[[R.main_months,S.male],[S.other_months,!S.male]].map(([m,s])=>{const a=document.createElement('span'),b=document.createElement('small');b.textContent='if a '+who(s);a.append(long(m),b);return a}));
+ const pc=ok&&S.from_xray?Math.min(99,Math.floor(S.confidence*100))+'%':'';
+ $('sexline').textContent=!ok?'':!S.from_xray?`Read as a ${who(S.male)}, as you chose.`:S.sure?`Read as a ${who(S.male)} from the X-ray, ${pc} sure. If that is wrong, choose ${S.male?'Girl':'Boy'} above and analyse again.`:`Not sure if this is a girl or a boy, so both ages are shown. A ${who(S.male)} is more likely (${pc}), and the bones below are read as a ${who(S.male)}. If you know, choose it above and analyse again.`;
+ $('sum').textContent=ok?R.summary:'';
  $('age').focus({preventScroll:true});$('age').style.outline='none';
  if(!ok)return;
  move($('age'),[{opacity:0,filter:'blur(14px)'},{opacity:1,filter:'none'}],900,1000);
@@ -117,7 +122,7 @@ function render(){
  found.forEach(b=>{const g=el('g',{class:tone(b)},$('rings'));g.dataset.k=b.key;g.style.transform=`translate(${b.x}px,${b.y}px)`;
   el('circle',{r:24},g);el('title',{},g).textContent=b.name;g.onclick=()=>pick(b.key,true)});
  scale(true);
- const key=[['<rect width="18" height="14" fill="#17304f"/>',R.range_months&&`90% range, ${yr(R.range_months[0])} to ${yr(R.range_months[1])}`],['<path d="M9 0V14" stroke="#fff" stroke-width="3"/>','Result'],['<path d="M3 1L9 11L15 1Z" fill="none" stroke="#93a6bd" stroke-width="2"/>',R.whole_hand_months!=null&&`Separate whole-hand check, ${yr(R.whole_hand_months)}`]];
+ const key=[['<rect width="18" height="14" fill="#17304f"/>',R.range_months&&`90% range of the bones, ${yr(R.range_months[0])} to ${yr(R.range_months[1])}`],['<path d="M9 0V14" stroke="#fff" stroke-width="3"/>','Bones read one by one'],['<path d="M3 1L9 11L15 1Z" fill="#fff"/>',`Main result, ${yr(R.main_months)}`]];
  $('key').replaceChildren(...key.filter(k=>k[1]).map(([s,t])=>{const d=document.createElement('span');d.innerHTML=`<svg viewBox="0 0 18 14" aria-hidden="true">${s}</svg>`;d.append(t);return d}));
  const top=Math.max(.1,...found.map(b=>Math.abs(b.effect_months)));
  $('rows').replaceChildren(...[...R.bones].sort((a,b)=>b.effect_months-a.effect_months).map((b,i)=>{const t=document.createElement('tr'),c=tone(b);t.dataset.k=b.key;t.tabIndex=0;
@@ -128,7 +133,7 @@ function render(){
 
 // Every bone sits at its own age; the white line is their weighted average.
 function scale(first){
- const W=$('scale').clientWidth,Y=132,r=8,f=R.bones.filter(b=>b.found),v=[...f.map(b=>b.age_months),...(R.range_months||[]),R.age_months,...(R.whole_hand_months!=null?[R.whole_hand_months]:[])];
+ const W=$('scale').clientWidth,Y=132,r=8,f=R.bones.filter(b=>b.found),v=[...f.map(b=>b.age_months),...(R.range_months||[]),R.age_months,R.main_months];
  const lo=Math.min(...v)-3,hi=Math.max(...v)+3,X=m=>14+(m-lo)/(hi-lo)*(W-28),set=(i,a)=>{for(const k in a)$(i).setAttribute(k,a[k])};
  $('scale').setAttribute('viewBox',`0 0 ${W} 170`);$('axis').replaceChildren();$('pts').replaceChildren();
  el('line',{x1:0,x2:W,y1:Y,y2:Y},$('axis'));
@@ -136,7 +141,7 @@ function scale(first){
  for(let y=Math.ceil(lo/12);y*12<=hi;y++){const s=y%step==0;el('line',{x1:X(y*12),x2:X(y*12),y1:Y,y2:Y+(s?9:5)},$('axis'));if(s)el('text',{x:X(y*12),y:Y+27},$('axis')).textContent=y+(y==1?' year':' years')}
  if(R.range_months)set('band',{x:X(R.range_months[0]),width:X(R.range_months[1])-X(R.range_months[0]),y:10,height:Y-10});
  set('mean',{x1:X(R.age_months),x2:X(R.age_months),y1:0,y2:Y});
- if(R.whole_hand_months!=null)set('whole',{d:`M${X(R.whole_hand_months)-7} ${Y-15}l7 13l7 -13z`});else $('whole').removeAttribute('d');
+ set('whole',{d:`M${X(R.main_months)-7} ${Y-15}l7 13l7 -13z`});
  const put=[];[...f].sort((a,b)=>a.age_months-b.age_months).forEach((b,i)=>{const x=X(b.age_months);let y=Y-28;
   while(put.some(p=>Math.hypot(p[0]-x,p[1]-y)<2*r+4))y-=5;put.push([x,y]);
   const c=el('circle',{cx:x,cy:y,r,class:tone(b)},$('pts'));c.dataset.k=b.key;c.onclick=()=>pick(b.key,true);el('title',{},c).textContent=`${b.name}: ${yr(b.age_months)}`;
@@ -153,5 +158,5 @@ function pick(k,byHand){const b=R.bones.find(x=>x.key==k),off=byHand&&sel==k&&$(
  if(b.found){$('hole').setAttribute('cx',b.x);$('hole').setAttribute('cy',b.y);$('hole').style.cx=b.x+'px';$('hole').style.cy=b.y+'px'}
  $('crop').src=b.crop;$('crop').alt=b.name+', close-up';$('cropheat').style.visibility=b.found?'':'hidden';if(b.found)$('cropheat').src=b.heat;if(byHand&&!off)move($('crop'),[{opacity:.2,transform:'scale(1.12)'},{opacity:1,transform:'none'}],450);
  $('bname').textContent=b.name;$('where').textContent=WHERE[b.key];
- $('btext').textContent=b.found?`Read alone, this bone suggests ${yr(b.age_months)}. It has ${(b.weight*100).toFixed(1)}% of the vote and moves the result by ${sg(b.effect_months)} months.`:'This bone was not found clearly, so it had no vote.'}
+ $('btext').textContent=b.found?`Read alone, this bone suggests ${yr(b.age_months)}. It has ${(b.weight*100).toFixed(1)}% of the vote and moves the bones' average by ${sg(b.effect_months)} months.`:'This bone was not found clearly, so it had no vote.'}
 </script></body></html>

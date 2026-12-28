@@ -54,7 +54,7 @@ def make_server(analyse, port):
             self.reply(code, {"error": text})
 
         def do_POST(self):
-            m = re.fullmatch(r"/api/analyse\?sex=(male|female)", self.path)
+            m = re.fullmatch(r"/api/analyse\?sex=(auto|male|female)", self.path)
             # This content type cannot be sent by another website without permission.
             if not m or self.headers.get("Content-Type") != "application/octet-stream":
                 return self.refuse(404, "Not found.")
@@ -66,7 +66,7 @@ def make_server(analyse, port):
                 return self.reply(400, {"error": "This file could not be read. Use a PNG or JPEG image."})
             try:
                 with lock:
-                    r = analyse(film, m[1] == "male")
+                    r = analyse(film, None if m[1] == "auto" else m[1] == "male")
             except ValueError as e:
                 return self.reply(400, {"error": f"This image cannot be analysed: {e}."})
             self.reply(200, r)
@@ -81,12 +81,14 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--landmarks", default="runs/landmarks_r2/best.pt")
     p.add_argument("--perbone", default="runs/perbone_v2s")
-    p.add_argument("--wholehand", nargs="*", default=["runs/v2s_640"])
+    p.add_argument("--wholehand", nargs="*", default=["runs/convnext_640", "runs/v2s_plus"],
+                   help="the main age is the average of these; this pair was chosen on validation (runs/final/choice.json)")
+    p.add_argument("--sex", default="runs/sex_final/choice.json")
     p.add_argument("--device", default="cpu", help="cpu keeps the GPU free")
     p.add_argument("--port", type=int, default=8770)
     a = p.parse_args()
     torch.set_num_threads(8)
-    s = make_server(Analyser(a.landmarks, a.perbone, a.wholehand, a.device), a.port)
+    s = make_server(Analyser(a.landmarks, a.perbone, a.wholehand, a.device, a.sex), a.port)
     print(f"open http://127.0.0.1:{a.port}  (Ctrl+C to stop)", flush=True)
     s.serve_forever()
 

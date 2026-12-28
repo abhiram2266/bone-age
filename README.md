@@ -26,6 +26,25 @@ average of two whole-hand networks (ConvNeXt-Tiny and EfficientNetV2-S). Average
 - Known weak spots: girls over 16 (about 18 months too young, only 6 cases), and 13 hands more than 24 months off.
 - The first per-bone run failed: batch normalisation let bones see each other during training. Fixed, with a test.
 
+## Girl or boy from the X-ray alone
+Bones mature earlier in girls, so the age model needs the sex. `boneage/sex.py` reads it from the X-ray. The final model
+averages a ConvNeXt-Tiny and an EfficientNetV2-S. The choice was committed before testing and each test was scored once
+(`runs/sex_final/`). The last two columns are the bone age error in months.
+
+| X-rays | Hands | Right | Right when at least 95% sure | True sex given | Sex read from the X-ray |
+|---|---|---|---|---|---|
+| Our held-out RSNA test | 1,262 | **96.8%** | 99.7% (1,089 hands) | 6.21 | 6.49 |
+| RSNA 2017 test, six experts' ages | 200 | **93.5%** | 97.6% (169) | 4.27 | 5.09 |
+| Digital Hand Atlas | 1,117 | **95.0%** | 98.7% (846) | 5.48 | 6.07 |
+
+- A wrong sex moves the bone age by 15-20 months on average, so below 95% the app shows the age for both.
+- Weak under 5 years: about 88% right on the two larger tests, and 11 of 27 atlas girls aged 2 or under were wrong.
+- **Uneven between groups.** Share wrong on the atlas, about 280 children each: Black 8.8%, Asian 5.0%, Hispanic 3.6%,
+  white 2.5%. The cause is not known.
+- It reads the hand, not markers on the film: with everything around the hand blacked out it scores 96.4% on validation
+  against 96.8% for the whole film, and 52.4% with the hand hidden (guessing scores 50%). Measured on the ConvNeXt network.
+- 6,988 extra wrist X-rays gave no clear gain (96.6% against 96.8% on validation), so that network is not used.
+
 ## How closely can anyone agree?
 The Digital Hand Atlas (USC, research and education use) stores two radiologists' readings in its DICOM headers.
 On the 1,117 hands with both readings, the two experts differ by **4.8 months on average** (median 3, largest 30).
@@ -33,11 +52,11 @@ They are within 1 month on 45% of hands. `scripts/dha_labels.py` reads the label
 The column order comes from the atlas website's table; the real ages match the atlas's age folders on every hand.
 
 ## Phases
-1. Whole-hand baseline: done, more networks in training
+1. Whole-hand baseline: done; a 960-pixel version is in training
 2. Locate the 13 TW3 bone regions: done
 3. One estimate per bone, combined into a weighted age: done
 4. Growth plate stages and measurements: not built, the data has no stage labels
-5. Validation: pending
+5. Validation: done, see Results
 6. App with interactive X-ray and report: working
 
 ## Trained models
@@ -81,7 +100,9 @@ Bones learn from the hand's overall bone age, because the dataset has no per-bon
 
     python -m boneage.app
 
-Open http://127.0.0.1:8770. It needs a trained per-bone model.
+Open http://127.0.0.1:8770. It needs the trained models from the Results section.
+The large number is the whole-hand result. The bones are read separately to explain it, so their average can differ a little.
+The sex is read from the X-ray unless you choose it. Choosing it is more accurate, and your choice always wins.
 
 The heat map shows which part of each bone picture the model relied on. Compare spots within one bone, not between bones.
 Check, on 50 validation hands (`hiding_test` in `boneage/heat.py`): hiding the hottest fifth of each picture moved

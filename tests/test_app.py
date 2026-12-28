@@ -70,6 +70,7 @@ def test_server(analyser):
     good = cv2.imencode(".png", film())[1].tobytes()
     assert post(good) == (200, {"shape": [640, 640], "male": True})
     assert post(b"not an image")[0] == 400
+    assert post(good, sex="auto") == (200, {"shape": [640, 640], "male": None})
     assert post(good, sex="x")[0] == 404 and post(good, kind="text/plain")[0] == 404
     assert post(bytes(41 << 20))[0] == 413
     s.shutdown()
@@ -91,3 +92,22 @@ def test_heat_map_covers_only_found_bones_and_leaves_the_result_alone(analyser, 
     assert r["bones"][KEYS.index("dp1")]["heat"] is None and r["heat"].startswith("data:image/png")
     monkeypatch.setattr(A, "heat", lambda *a: np.zeros((13, 10, 10), np.float32))
     assert analyser(film(), True)["age_months"] == r["age_months"]
+
+
+def test_sex_from_the_xray(analyser, monkeypatch):
+    conf = np.full(13, .99)
+    monkeypatch.setattr(A, "predict", fake_points(conf))
+    with pytest.raises(ValueError):
+        analyser(film())  # no boy-or-girl model installed
+    monkeypatch.setattr(analyser, "sex_nets", [lambda x: torch.tensor([z])], raising=False)
+    monkeypatch.setattr(analyser, "sex_rule", {"temperature": 1.0, "sure_from": .95})
+    z = 4.0
+    girl, boy, auto = analyser(film(), False), analyser(film(), True), analyser(film())
+    assert auto["sex"]["male"] and auto["sex"]["sure"] and auto["main_months"] == boy["main_months"]
+    assert auto["sex"]["other_months"] == pytest.approx(girl["main_months"])
+    z = -1.0
+    auto = analyser(film())
+    assert not auto["sex"]["male"] and not auto["sex"]["sure"] and auto["age_months"] == girl["age_months"]
+    assert auto["sex"]["confidence"] == pytest.approx(1 / (1 + np.exp(-1)))
+    # A choice made by the user always wins.
+    assert analyser(film(), True)["sex"] == {"from_xray": False, "male": True, "other_months": girl["main_months"]}
