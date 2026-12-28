@@ -60,6 +60,14 @@ def train(a):
     va = DataLoader(HandDataset(parts[1], a.cache), **kw)
 
     model = WholeHandNet(not a.no_pretrained, a.backbone).to(device)
+    if a.init and not ckpt.exists():
+        s = torch.load(a.init, map_location=device, weights_only=True)
+        if s["backbone"] != a.backbone:
+            raise SystemExit(f"{a.init} holds {s['backbone']}, not {a.backbone}")
+        done = pd.read_csv(a.init.parent / "train.csv", dtype={"id": str})["id"]
+        if set(done) & set(pd.concat(parts[1:])["id"].astype(str)):
+            raise SystemExit("the starting weights were trained on films used here for validation or test")
+        model.load_state_dict(s["model"])
     # A running average of the weights is usually more accurate than the last step.
     ema = AveragedModel(model, multi_avg_fn=get_ema_multi_avg_fn(a.ema), use_buffers=True)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-2)
@@ -124,6 +132,7 @@ def parser():
     p.add_argument("--extra", type=Path, help="label file of RSNA's official validation set, added to training only")
     p.add_argument("--extra-cache", type=Path, default=Path("data/cache/official_val"))
     p.add_argument("--backbone", choices=sorted(BACKBONES), default="efficientnet_v2_s")
+    p.add_argument("--init", type=Path, help="start from this best.pt, for example one trained on smaller pictures")
     p.add_argument("--epochs", type=int, default=40)
     p.add_argument("--ema", type=float, default=0.998)
     p.add_argument("--batch", type=int, default=8)

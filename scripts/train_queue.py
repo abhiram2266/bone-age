@@ -21,6 +21,9 @@ RUNS = {
     "sex_wrists": "boneage.sex --backbone convnext_tiny --batch 4 --accum 8 --epochs 15 --extra data/raw/official/val_raw.csv --wrists data/external/graz.csv",
     # A second design for the boy-or-girl model, to average with the first.
     "sex_v2s": "boneage.sex --backbone efficientnet_v2_s --batch 4 --accum 8 --epochs 15 --extra data/raw/official/val_raw.csv",
+    # Sharper pictures: 960 pixels, not 640, continuing from the 640 network.
+    "convnext_960": "boneage.train --backbone convnext_tiny --batch 2 --accum 16 --epochs 15 --lr 1e-4 --cache data/cache/960 "
+                    "--extra data/raw/official/val_raw.csv --extra-cache data/cache/official_val_960 --init runs/convnext_plus/best.pt",
 }
 MAX_TRIES = 6
 
